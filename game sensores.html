@@ -1,0 +1,4258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrida de Sensores 500m - 3 Telas (Humanoides Cartoon)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      background: #111;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      border-left: 18px solid #16a34a;
+      border-right: 18px solid #16a34a;
+    }
+
+    .column-screen {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px 20px 18px;
+      height: 100%;
+      overflow: hidden;
+      border-right: 6px dashed #ffffff;
+    }
+    .column-screen:last-child { border-right: none; }
+
+    /* Pista de corrida de ASFALTO nas 3 raias com faixa lateral na cor de cada controle */
+    .col-botao {
+      background:
+        linear-gradient(90deg, rgba(128, 229, 69, 0.18) 0%, transparent 18%, transparent 82%, rgba(128, 229, 69, 0.18) 100%),
+        repeating-linear-gradient(0deg, #1e1e1e 0px, #1e1e1e 28px, #252525 28px, #252525 56px);
+    }
+    .col-ultrassom {
+      background:
+        linear-gradient(90deg, rgba(255, 85, 184, 0.18) 0%, transparent 18%, transparent 82%, rgba(255, 85, 184, 0.18) 100%),
+        repeating-linear-gradient(0deg, #1e1e1e 0px, #1e1e1e 28px, #252525 28px, #252525 56px);
+    }
+    .col-potenciometro {
+      background:
+        linear-gradient(90deg, rgba(5, 195, 234, 0.18) 0%, transparent 18%, transparent 82%, rgba(5, 195, 234, 0.18) 100%),
+        repeating-linear-gradient(0deg, #1e1e1e 0px, #1e1e1e 28px, #252525 28px, #252525 56px);
+    }
+
+    /* Zebras vermelhas e brancas nas laterais externas da pista */
+    .col-botao::before,
+    .col-potenciometro::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0; width: 14px;
+      background: repeating-linear-gradient(to bottom, #fff 0px, #fff 16px, #e11d48 16px, #e11d48 32px);
+      z-index: 2;
+    }
+    .col-botao::before { left: 0; border-right: 3px solid #111; }
+    .col-potenciometro::after { right: 0; border-left: 3px solid #111; }
+
+    .header-info {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 3;
+      gap: 4px;
+    }
+
+    .sensor-title {
+      font-size: clamp(1.35rem, 2.4vw, 2.1rem);
+      font-weight: 900;
+      color: #000;
+      text-transform: uppercase;
+      line-height: 1.05;
+      padding: 4px 20px;
+      border-radius: 999px;
+      border: 3px solid #111;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+    }
+    .col-botao .sensor-title { background: #80e545; }
+    .col-ultrassom .sensor-title { background: #ff55b8; }
+    .col-potenciometro .sensor-title { background: #05c3ea; }
+
+    .player-meter-sub {
+      font-size: 0.8rem;
+      font-weight: 800;
+      background: rgba(15, 23, 42, 0.9);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      padding: 2px 12px;
+      border-radius: 999px;
+      color: #f8fafc;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+
+    /* Zona da pista vertical estilizada como pista de corrida de verdade */
+    .vertical-track-zone {
+      position: relative;
+      flex: 1;
+      width: 94%;
+      margin: 8px auto;
+      border-radius: 14px;
+      border-top: 3px solid rgba(255,255,255,0.28);
+      border-bottom: 3px solid rgba(255,255,255,0.28);
+      overflow: hidden;
+      box-shadow: inset 0 0 28px rgba(0,0,0,0.75), 0 8px 20px rgba(0,0,0,0.45);
+      /* Asfalto rico c/ trilhos de pneus + faixa dupla central */
+      background:
+        /* Faixa dupla central tracejada da pista */
+        repeating-linear-gradient(to bottom, rgba(250, 204, 21, 0.55) 0px, rgba(250, 204, 21, 0.55) 18px, transparent 18px, transparent 36px) 50% 0 / 4px 100% no-repeat,
+        /* Trilhos escuros de pneu na esquerda e direita */
+        linear-gradient(90deg,
+          transparent 0%,
+          rgba(0,0,0,0.38) 22%, rgba(0,0,0,0.38) 32%,
+          transparent 32%, transparent 68%,
+          rgba(0,0,0,0.38) 68%, rgba(0,0,0,0.38) 78%,
+          transparent 100%),
+        /* Textura de asfalto de corrida em faixas */
+        repeating-linear-gradient(0deg, #1b2028 0px, #1b2028 28px, #232a34 28px, #232a34 56px);
+    }
+
+    /* Zebras / Guias Laterais (Curbs) dentro de cada pista */
+    .vertical-track-zone::before,
+    .vertical-track-zone::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 14px;
+      z-index: 2;
+      pointer-events: none;
+      box-shadow: 0 0 8px rgba(0,0,0,0.6);
+    }
+    .vertical-track-zone::before {
+      left: 0;
+      border-right: 2.5px solid #111;
+    }
+    .vertical-track-zone::after {
+      right: 0;
+      border-left: 2.5px solid #111;
+    }
+
+    /* Cores das zebras laterais de cada raia na Fase 1 */
+    .col-botao .vertical-track-zone::before,
+    .col-botao .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #80e545 0px, #80e545 16px, #1e293b 16px, #1e293b 32px);
+    }
+    .col-ultrassom .vertical-track-zone::before,
+    .col-ultrassom .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #ff55b8 0px, #ff55b8 16px, #1e293b 16px, #1e293b 32px);
+    }
+    .col-potenciometro .vertical-track-zone::before,
+    .col-potenciometro .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #05c3ea 0px, #05c3ea 16px, #1e293b 16px, #1e293b 32px);
+    }
+
+    .col-distance-ruler {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .col-meter-line {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      border-top: 2px dashed rgba(255, 255, 255, 0.25);
+      font-size: 0.72rem;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 10px 0 10px;
+    }
+
+    .meter-pill-tag {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid rgba(255,255,255,0.35);
+      color: #f8fafc;
+      padding: 0px 7px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+      font-weight: 900;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    .track-chevron {
+      font-size: 0.75rem;
+      font-weight: 900;
+      letter-spacing: -2px;
+      color: rgba(255, 255, 255, 0.28);
+      transform: rotate(-90deg);
+      user-select: none;
+    }
+
+    .col-meter-line.start-line {
+      left: 14px;
+      right: 14px;
+      height: 22px;
+      background: repeating-linear-gradient(90deg, #fff 0px, #fff 12px, #111 12px, #111 24px);
+      border-top: 2.5px solid #fff;
+      border-bottom: 2.5px solid #fff;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+    }
+
+    .col-meter-line.start-line span,
+    .col-meter-line.finish span {
+      background: #0f172a;
+      border: 1.5px solid #facc15;
+      padding: 1px 10px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+    }
+
+    .col-meter-line.finish {
+      left: 14px;
+      right: 14px;
+      height: 24px;
+      background: repeating-linear-gradient(90deg, #facc15 0px, #facc15 12px, #111 12px, #111 24px);
+      border-top: 2.5px solid #fff;
+      border-bottom: 2.5px solid #fff;
+      color: #facc15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow: 0 0 16px rgba(250, 204, 21, 0.6);
+    }
+
+    /* Container do Bonequinho Humanoide Cartoon (em escala dentro da Fase de 150m) */
+    .stick-runner {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%) scale(0.74);
+      transform-origin: 50% 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 4;
+    }
+
+    .stick-runner.instant-phase-reset {
+      transition: none !important;
+    }
+
+    .character-figure {
+      position: relative;
+      filter: drop-shadow(0 6px 8px rgba(0,0,0,0.28));
+      animation: heroBob 1.6s ease-in-out infinite;
+      transform-origin: 50% 90%;
+    }
+
+    @keyframes heroBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    /* =================================================================
+       ANIMAÇÃO 1: DASH DO BOTÃO (+15m) - PISTÃO + IMPACTO + FUMAÇA
+       ================================================================= */
+    .character-figure.dash-piston {
+      animation: pistonDashAnim 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .character-figure.dash-piston .piston-cap {
+      animation: pistonCapPress 0.78s ease forwards;
+    }
+
+    @keyframes pistonCapPress {
+      0% { transform: translateY(0); }
+      18%, 34% { transform: translateY(12px); }
+      45% { transform: translateY(-3px); }
+      100% { transform: translateY(0); }
+    }
+
+    @keyframes pistonDashAnim {
+      0% { transform: scale(1, 1) translateY(0); }
+      /* Compacta como um pistão carregando pressão */
+      22% { transform: scale(1.34, 0.52) translateY(28px); }
+      32% { transform: scale(1.38, 0.48) translateY(32px); }
+      /* Ejeção explosiva para cima! */
+      52% { transform: scale(0.82, 1.32) translateY(-54px); filter: drop-shadow(0 18px 12px rgba(128,229,69,0.55)); }
+      72% { transform: scale(1.08, 0.92) translateY(-10px); }
+      86% { transform: scale(0.97, 1.03) translateY(-4px); }
+      100% { transform: scale(1, 1) translateY(0); }
+    }
+
+    .column-screen.shake-impact {
+      animation: trackImpactShake 0.42s ease;
+    }
+
+    @keyframes trackImpactShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-4px, 5px); }
+      40% { transform: translate(4px, -5px); }
+      60% { transform: translate(-3px, 3px); }
+      80% { transform: translate(2px, -2px); }
+    }
+
+    /* =================================================================
+       ANIMAÇÃO 2: DASH DO ULTRASSOM (+20m) - SURF AERODINÂMICO EM ONDAS SÔNICAS
+       ================================================================= */
+    .character-figure.dash-sonic-surf {
+      animation: sonicSurfAnim 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .character-figure.dash-sonic-surf .sonic-head-waves {
+      animation: sonicWaveGlow 0.85s ease forwards;
+    }
+
+    @keyframes sonicWaveGlow {
+      0%, 100% { stroke: #111827; filter: none; }
+      30%, 70% { stroke: #00f5d4; stroke-width: 4.5px; filter: drop-shadow(0 0 8px #00f5d4); }
+    }
+
+    @keyframes sonicSurfAnim {
+      0% { transform: translate(0, 0) rotate(0deg) skewX(0deg); }
+      /* Inclina aerodinamicamente e surfa nas ondas sônicas */
+      20% { transform: translate(-14px, -18px) rotate(-16deg) skewX(-12deg) scale(1.06); filter: drop-shadow(0 0 16px #00f5d4); }
+      45% { transform: translate(16px, -46px) rotate(12deg) skewX(10deg) scale(1.1); filter: drop-shadow(0 0 20px #ff55b8); }
+      70% { transform: translate(-8px, -24px) rotate(-8deg) skewX(-6deg) scale(1.04); filter: drop-shadow(0 0 14px #00f5d4); }
+      100% { transform: translate(0, 0) rotate(0deg) skewX(0deg) scale(1); }
+    }
+
+    /* =================================================================
+       ANIMAÇÃO 3: DASH DO POTENCIÔMETRO (+15m) - GIRO POR TORQUE DE MOLA + ENGRENAGENS E FAÍSCAS
+       ================================================================= */
+    .character-figure.dash-torque-spin {
+      animation: torqueSpinAnim 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      transform-origin: 50% 55%;
+    }
+
+    .character-figure.dash-torque-spin .pot-head-needle {
+      animation: needleSpinFast 0.82s linear forwards;
+      transform-origin: 90px 54px;
+    }
+
+    @keyframes needleSpinFast {
+      0% { transform: rotate(0deg); }
+      25% { transform: rotate(-110deg); }
+      100% { transform: rotate(720deg); }
+    }
+
+    @keyframes torqueSpinAnim {
+      0% { transform: translateY(0) rotate(0deg) scale(1); }
+      /* Dá corda na mola interna (wind-up) */
+      22% { transform: translateY(14px) rotate(-28deg) scale(0.88); }
+      /* Dispara girando com o torque da mola! */
+      58% { transform: translateY(-48px) rotate(375deg) scale(1.16); filter: drop-shadow(0 0 18px #facc15); }
+      82% { transform: translateY(-10px) rotate(355deg) scale(1.03); }
+      100% { transform: translateY(0) rotate(360deg) scale(1); }
+    }
+
+    /* =================================================================
+       CAMADA DE EFEITOS VISUAIS (VFX: Fumaça, Ondas Sônicas, Engrenagens e Faíscas)
+       ================================================================= */
+    .dash-vfx-layer {
+      position: absolute;
+      inset: -40px -50px -40px -50px;
+      pointer-events: none;
+      z-index: 6;
+      overflow: visible;
+    }
+
+    .dash-boost-label {
+      position: absolute;
+      left: 50%;
+      top: -18px;
+      transform: translateX(-50%);
+      font-weight: 900;
+      font-size: 1.05rem;
+      padding: 3px 12px;
+      border-radius: 999px;
+      border: 3px solid #111;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      animation: floatBoostText 0.85s ease-out forwards;
+      z-index: 10;
+    }
+
+    @keyframes floatBoostText {
+      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.6); }
+      25% { opacity: 1; transform: translate(-50%, -12px) scale(1.12); }
+      80% { opacity: 1; transform: translate(-50%, -32px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.9); }
+    }
+
+    /* VFX Botão: Anel de impacto + Fumaça de Pistão */
+    .impact-crater-ring {
+      position: absolute;
+      bottom: 22px;
+      left: 50%;
+      width: 120px;
+      height: 32px;
+      border-radius: 50%;
+      border: 5px solid #80e545;
+      box-shadow: 0 0 16px #80e545, inset 0 0 10px #fff;
+      transform: translate(-50%, 50%) scale(0.2);
+      animation: craterExpand 0.65s ease-out forwards;
+    }
+
+    @keyframes craterExpand {
+      0%, 20% { opacity: 0; transform: translate(-50%, 50%) scale(0.2); }
+      35% { opacity: 1; transform: translate(-50%, 50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, 50%) scale(1.85); }
+    }
+
+    .smoke-puff {
+      position: absolute;
+      bottom: 26px;
+      left: 50%;
+      width: 34px;
+      height: 34px;
+      background: radial-gradient(circle at 35% 35%, #ffffff, #cbd5e1 60%, #64748b 100%);
+      border: 2.5px solid #111;
+      border-radius: 50%;
+      opacity: 0;
+      animation: smokeExplode 0.75s ease-out forwards;
+    }
+
+    @keyframes smokeExplode {
+      0%, 22% { opacity: 0; transform: translate(-50%, 0) scale(0.3); }
+      35% { opacity: 0.95; }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--tx)), var(--ty)) scale(1.65); }
+    }
+
+    .piston-speed-lines {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90px;
+      height: 130px;
+      background: repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 14px,
+        rgba(128, 229, 69, 0.75) 14px,
+        rgba(128, 229, 69, 0.75) 18px
+      );
+      animation: pistonLinesAnim 0.65s ease-out forwards;
+    }
+
+    @keyframes pistonLinesAnim {
+      0%, 28% { opacity: 0; transform: translateX(-50%) scaleY(0.1); }
+      45% { opacity: 1; transform: translateX(-50%) scaleY(1.1); }
+      100% { opacity: 0; transform: translateX(-50%) translateY(35px) scaleY(0.4); }
+    }
+
+    /* VFX Ultrassom: Prancha de Ondas Sônicas + Rastro Aerodinâmico */
+    .sonic-surfboard {
+      position: absolute;
+      bottom: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 170px;
+      height: 90px;
+      animation: sonicSurfWave 0.82s ease-out forwards;
+    }
+
+    @keyframes sonicSurfWave {
+      0% { opacity: 0; transform: translate(-50%, 20px) scale(0.5); }
+      25% { opacity: 1; transform: translate(-50%, -12px) scale(1.08); }
+      75% { opacity: 1; transform: translate(-50%, -22px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, 10px) scale(1.3); }
+    }
+
+    /* VFX Potenciômetro: Engrenagens Voadoras + Faíscas de Torque */
+    .flying-gear {
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      width: 32px;
+      height: 32px;
+      animation: gearBurst 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes gearBurst {
+      0%, 18% { opacity: 0; transform: translate(-50%, -50%) scale(0.3) rotate(0deg); }
+      32% { opacity: 1; }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--gx)), calc(-50% + var(--gy))) scale(1.25) rotate(var(--grot)); }
+    }
+
+    .torque-spark {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 14px;
+      height: 5px;
+      border-radius: 999px;
+      background: #facc15;
+      box-shadow: 0 0 10px #f97316, 0 0 4px #fff;
+      border: 1px solid #111;
+      animation: sparkFly 0.7s ease-out forwards;
+    }
+
+    @keyframes sparkFly {
+      0%, 20% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--sang)) translateX(0) scaleX(0.4); }
+      35% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--sang)) translateX(28px) scaleX(1.5); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--sang)) translateX(92px) scaleX(0.2); }
+    }
+
+    /* Balão de fala: mostra coroinha no vencedor do momento ou distância até ele */
+    .thought-bubble {
+      background: rgba(255, 255, 255, 0.97);
+      border: 4px solid #111;
+      border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+      padding: 5px 16px;
+      font-weight: 900;
+      font-size: 1.2rem;
+      color: #111;
+      position: relative;
+      margin-bottom: 6px;
+      min-width: 74px;
+      text-align: center;
+      white-space: nowrap;
+      box-shadow: 2px 4px 0 rgba(0,0,0,0.25);
+    }
+
+    .thought-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 40%;
+      width: 10px;
+      height: 10px;
+      border-left: 4px solid #111;
+      border-bottom: 4px solid #111;
+      background: rgba(255, 255, 255, 0.97);
+      transform: rotate(-45deg);
+    }
+
+    /* Etiqueta preta embaixo do personagem igual à foto */
+    .control-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 3px 12px;
+      border-radius: 999px;
+      margin-top: -4px;
+      border: 2px solid #111;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+      letter-spacing: 0.5px;
+    }
+
+    .tag-red-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+      display: inline-block;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.6);
+    }
+
+    /* =================================================================
+       PAINÉIS INTERATIVOS DOS QTEs (Visual Ilustrativo de Bancada/Arcade)
+       ================================================================= */
+    .qte-box {
+      width: 100%;
+      max-width: 405px;
+      height: 164px;
+      background:
+        radial-gradient(circle at 12px 12px, #475569 3px, #0f172a 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 12px, #475569 3px, #0f172a 4px, transparent 5px),
+        radial-gradient(circle at 12px calc(100% - 12px), #475569 3px, #0f172a 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #475569 3px, #0f172a 4px, transparent 5px),
+        linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border-radius: 22px;
+      border: 3.5px solid #111827;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 15px 9px 15px;
+      box-shadow:
+        inset 0 2px 0 rgba(255,255,255,0.18),
+        inset 0 -3px 8px rgba(0,0,0,0.6),
+        0 8px 18px rgba(0,0,0,0.45);
+      z-index: 3;
+      position: relative;
+      color: #f8fafc;
+    }
+
+    #qte-botao {
+      border-color: #22c55e;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.18), 0 8px 18px rgba(0,0,0,0.45), 0 0 12px rgba(34, 197, 94, 0.28);
+    }
+
+    #qte-ultrassom {
+      border-color: #ec4899;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.18), 0 8px 18px rgba(0,0,0,0.45), 0 0 12px rgba(236, 72, 153, 0.28);
+    }
+
+    #qte-pot {
+      border-color: #06b6d4;
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.18), 0 8px 18px rgba(0,0,0,0.45), 0 0 12px rgba(6, 182, 212, 0.28);
+    }
+
+    /* Barra de Tempo (Countdown Timer) e Combo do Desafio */
+    .qte-timer-header {
+      width: 94%;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      margin-bottom: 1px;
+    }
+
+    .qte-timer-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      font-weight: 900;
+      color: #e2e8f0;
+    }
+
+    .qte-combo-pill {
+      background: linear-gradient(90deg, #0f172a, #1e293b);
+      color: #facc15;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+      font-weight: 900;
+      border: 1.5px solid #facc15;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+      letter-spacing: 0.4px;
+    }
+
+    .qte-box.challenging-obstacle {
+      border: 3.5px solid #facc15 !important;
+      box-shadow: 0 0 24px rgba(250, 204, 21, 0.65), inset 0 0 18px rgba(250, 204, 21, 0.22) !important;
+      background:
+        radial-gradient(circle at 12px 12px, #facc15 3px, #0f172a 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) 12px, #facc15 3px, #0f172a 4px, transparent 5px),
+        radial-gradient(circle at 12px calc(100% - 12px), #facc15 3px, #0f172a 4px, transparent 5px),
+        radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #facc15 3px, #0f172a 4px, transparent 5px),
+        linear-gradient(180deg, #3b1d06 0%, #0f172a 100%);
+    }
+
+    .qte-box.challenging-obstacle .qte-combo-pill {
+      background: #dc2626;
+      color: #fff;
+      border-color: #facc15;
+      animation: warnBlink 0.35s ease-in-out infinite alternate;
+    }
+
+    .qte-timer-track {
+      width: 100%;
+      height: 7px;
+      background: #090d16;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1.5px solid #334155;
+    }
+
+    .qte-timer-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22c55e, #a3e635);
+      transition: width 0.06s linear, background 0.2s ease;
+    }
+
+    .qte-timer-fill.low-time {
+      background: linear-gradient(90deg, #dc2626, #f97316);
+    }
+
+    .target-num-pop {
+      display: inline-block;
+      background: #090d16;
+      color: #facc15;
+      padding: 1px 8px;
+      border-radius: 6px;
+      border: 1.5px solid #facc15;
+      box-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
+      transition: transform 0.18s ease;
+    }
+
+    .target-num-pop.jumped {
+      animation: targetJumpPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      background: #dc2626;
+      color: #fff;
+      border-color: #fff;
+    }
+
+    @keyframes targetJumpPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.38); }
+      100% { transform: scale(1); }
+    }
+
+    .qte-flash {
+      animation: popFlash 0.28s ease;
+    }
+
+    @keyframes popFlash {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.04); box-shadow: 0 0 26px #4ade80 !important; }
+      100% { transform: scale(1); }
+    }
+
+    .qte-hint {
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #cbd5e1;
+      margin-top: 2px;
+      text-align: center;
+      letter-spacing: 0.2px;
+    }
+
+    /* =================================================================
+       QTE 1: PUSH BUTTON ILUSTRATIVO (Câmara de Pistão + Botão Arcade)
+       ================================================================= */
+    .botao-console-row {
+      width: 96%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .arcade-push-btn-illust {
+      width: 58px;
+      height: 64px;
+      flex-shrink: 0;
+      background: linear-gradient(180deg, #334155 0%, #0f172a 100%);
+      border: 2.5px solid #475569;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: inset 0 2px 4px rgba(255,255,255,0.15), 0 4px 8px rgba(0,0,0,0.5);
+      user-select: none;
+      transition: transform 0.08s ease;
+    }
+
+    .arcade-push-btn-illust:active,
+    .arcade-push-btn-illust.pressed {
+      transform: translateY(3px) scale(0.96);
+    }
+
+    .arcade-push-btn-illust span {
+      font-size: 0.56rem;
+      font-weight: 900;
+      color: #86efac;
+      letter-spacing: 0.5px;
+      margin-top: 2px;
+    }
+
+    .botao-track {
+      flex: 1;
+      height: 62px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, transparent 1px, transparent 18px),
+        linear-gradient(180deg, #090d16 0%, #1e293b 50%, #090d16 100%);
+      border-radius: 14px;
+      border: 3px solid #475569;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: inset 0 4px 10px rgba(0,0,0,0.85), 0 2px 6px rgba(0,0,0,0.4);
+    }
+
+    /* Trilho metálico central por onde a esfera de pistão corre */
+    .botao-track::before {
+      content: '';
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      top: 50%;
+      height: 8px;
+      transform: translateY(-50%);
+      background: linear-gradient(180deg, #334155, #0f172a, #475569);
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.15);
+      pointer-events: none;
+    }
+
+    .botao-target-zone {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      width: 24%;
+      left: 60%;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(74, 222, 128, 0.45) 0%, rgba(22, 163, 74, 0.25) 100%);
+      border: 2.5px solid #4ade80;
+      border-radius: 10px;
+      box-shadow: 0 0 16px rgba(74, 222, 128, 0.55), inset 0 0 12px rgba(74, 222, 128, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    /* Mira / Alvo ilustrativo dentro do quadrado verde fixo */
+    .botao-target-zone::after {
+      content: '🎯 ALVO';
+      font-size: 0.62rem;
+      font-weight: 900;
+      color: #dcfce7;
+      background: rgba(6, 78, 59, 0.85);
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid #4ade80;
+      letter-spacing: 0.5px;
+      text-shadow: 0 1px 2px #000;
+    }
+
+    .botao-red-ball {
+      width: 42px;
+      height: 42px;
+      background: radial-gradient(circle at 32% 30%, #fca5a5 0%, #ef4444 42%, #991b1b 88%, #450a0a 100%);
+      border: 2.5px solid #fff;
+      border-radius: 50%;
+      position: absolute;
+      top: 50%;
+      left: 70%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 16px #ef4444, inset 0 -3px 6px rgba(0,0,0,0.6);
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .botao-red-ball::after {
+      content: '';
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      width: 11px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.75);
+      transform: rotate(-25deg);
+    }
+
+    /* =================================================================
+       QTE 2: ULTRASSOM ILUSTRATIVO (Visor de Radar Sonar HC-SR04)
+       ================================================================= */
+    .ultrassom-content {
+      width: 96%;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sonar-radar-screen {
+      width: 100%;
+      height: 44px;
+      background:
+        repeating-linear-gradient(90deg, rgba(34, 211, 238, 0.1) 0px, rgba(34, 211, 238, 0.1) 1px, transparent 1px, transparent 16px),
+        linear-gradient(90deg, #04131d 0%, #082f49 60%, #04131d 100%);
+      border: 2px solid #22d3ee;
+      border-radius: 10px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 0 10px 0 48px;
+      overflow: hidden;
+      box-shadow: inset 0 0 14px rgba(6, 182, 212, 0.35);
+    }
+
+    .sonar-sensor-head {
+      position: absolute;
+      left: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      z-index: 3;
+    }
+
+    .sonar-wave-rings {
+      position: absolute;
+      left: 36px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #22d3ee;
+      font-weight: 900;
+      font-size: 0.9rem;
+      letter-spacing: -1px;
+      opacity: 0.75;
+      animation: sonarWavePulse 0.8s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+
+    @keyframes sonarWavePulse {
+      0% { opacity: 0.35; transform: translateY(-50%) translateX(0px) scale(0.92); }
+      100% { opacity: 0.95; transform: translateY(-50%) translateX(5px) scale(1.06); }
+    }
+
+    .sonar-track-area {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .sonar-target-gate {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      width: 22px;
+      transform: translateX(-50%);
+      background: rgba(250, 204, 21, 0.22);
+      border: 2px dashed #facc15;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.55rem;
+      font-weight: 900;
+      color: #facc15;
+      z-index: 1;
+      transition: left 0.18s ease;
+    }
+
+    .sonar-echo-object {
+      position: absolute;
+      top: 50%;
+      width: 16px;
+      height: 28px;
+      transform: translate(-50%, -50%);
+      background: linear-gradient(180deg, #f472b6, #db2777);
+      border: 2px solid #fff;
+      border-radius: 5px;
+      box-shadow: 0 0 10px #ec4899;
+      z-index: 2;
+    }
+
+    .sonar-echo-object.locked-on {
+      background: linear-gradient(180deg, #4ade80, #16a34a);
+      box-shadow: 0 0 14px #4ade80;
+    }
+
+    .ultrassom-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 900;
+      font-size: 0.78rem;
+      color: #e2e8f0;
+    }
+
+    .ultrassom-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ultrassom-slider {
+      flex: 1;
+      accent-color: #ec4899;
+      cursor: pointer;
+      height: 8px;
+    }
+
+    .ultrassom-bar {
+      width: 95px;
+      height: 10px;
+      background: #090d16;
+      border: 1.5px solid #475569;
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .ultrassom-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22d3ee, #4ade80);
+    }
+
+    /* =================================================================
+       QTE 3: POTENCIÔMETRO ILUSTRATIVO (Cofre Mecânico de Meia Volta)
+       ================================================================= */
+    .pot-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      width: 96%;
+    }
+    .pot-half-wrap {
+      position: relative; width: 128px; height: 74px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      padding-bottom: 6px;
+      flex-shrink: 0;
+    }
+    .pot-scale-label {
+      position: absolute; font-size: 0.62rem; font-weight: 900; color: #94a3b8; pointer-events: none;
+    }
+    .pot-scale-label.deg-0 { left: -4px; bottom: 5px; }
+    .pot-scale-label.deg-90 { top: -6px; left: 50%; transform: translateX(-50%); color: #38bdf8; }
+    .pot-scale-label.deg-180 { right: -10px; bottom: 5px; }
+
+    .pot-dial {
+      position: relative; width: 112px; height: 56px;
+      border-radius: 112px 112px 0 0;
+      background:
+        repeating-conic-gradient(from -90deg at 50% 100%, rgba(255,255,255,0.18) 0deg 2deg, transparent 2deg 15deg),
+        radial-gradient(circle at 50% 100%, #1e293b 0%, #0f172a 45%, #4c1d95 75%, #7c3aed 100%);
+      border: 3px solid #38bdf8;
+      border-bottom: 4px solid #38bdf8;
+      cursor: grab;
+      box-shadow: 0 4px 12px rgba(6, 182, 212, 0.35), inset 0 3px 8px rgba(255,255,255,0.25);
+    }
+    .pot-target-marker {
+      position: absolute; bottom: 0; left: 50%; width: 54px; height: 0px;
+      transform-origin: 0% 50%; pointer-events: none; z-index: 3;
+    }
+    .pot-target-dot {
+      position: absolute; right: -9px; top: -9px; width: 18px; height: 18px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fef08a 20%, #eab308 90%);
+      border: 2.5px solid #111;
+      box-shadow: 0 0 12px #facc15;
+    }
+    .pot-wedge {
+      position: absolute; bottom: 0; left: 50%; width: 50px; height: 18px;
+      background: linear-gradient(90deg, #f8fafc, #38bdf8);
+      clip-path: polygon(0% 50%, 100% 12%, 100% 88%);
+      transform-origin: 0% 50%; transform: translateY(50%) rotate(-90deg);
+      pointer-events: none; z-index: 2;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.65));
+    }
+    .pot-center-pin {
+      position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+      width: 20px; height: 20px; border-radius: 50%;
+      background: radial-gradient(circle, #facc15 35%, #b45309 100%);
+      border: 2.5px solid #111;
+      box-shadow: 0 0 6px rgba(0,0,0,0.6);
+      z-index: 4;
+    }
+    .pot-half-badge {
+      display: inline-block; background: #8a4fff; color: #fff;
+      font-size: 0.66rem; font-weight: 900; padding: 1px 7px; border-radius: 999px; margin-bottom: 2px;
+    }
+    .pot-dir-badge {
+      display: inline-block;
+      background: #090d16;
+      color: #facc15;
+      border: 1.5px solid #facc15;
+      font-size: 0.66rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 3px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+    }
+    .pot-dir-badge.dir-jammed {
+      background: #dc2626;
+      color: #fff;
+      border-color: #facc15;
+      animation: warnBlink 0.2s ease-in-out infinite alternate;
+    }
+    .pot-dial.jammed {
+      background: #dc2626 !important;
+      border-color: #facc15 !important;
+      box-shadow: 0 0 16px rgba(220, 38, 38, 0.85) !important;
+      cursor: not-allowed !important;
+      animation: fireAlertShake 0.16s ease-in-out infinite;
+    }
+    .pot-dial.in-zone {
+      border-color: #4ade80 !important;
+      box-shadow: 0 0 18px rgba(74, 222, 128, 0.85), inset 0 0 12px rgba(74, 222, 128, 0.5) !important;
+    }
+    .pot-lock-bar {
+      width: 100%;
+      height: 8px;
+      background: #090d16;
+      border: 1.5px solid #475569;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .pot-lock-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #facc15);
+      transition: width 0.05s linear;
+    }
+
+    /* =================================================================
+       5 CENÁRIOS DISTINTOS POR FASE + TRANSIÇÃO CINEMATOGRÁFICA
+       ================================================================= */
+    .column-screen {
+      transition: background 0.75s ease, box-shadow 0.75s ease;
+    }
+
+    /* FASE 1 (0-150m): Autódromo de Asfalto em Obras */
+    .column-screen.scenery-phase-1 .vertical-track-zone {
+      background:
+        repeating-linear-gradient(to bottom, rgba(250, 204, 21, 0.65) 0px, rgba(250, 204, 21, 0.65) 18px, transparent 18px, transparent 36px) 50% 0 / 5px 100% no-repeat,
+        linear-gradient(90deg,
+          transparent 0%,
+          rgba(0,0,0,0.42) 22%, rgba(0,0,0,0.42) 32%,
+          transparent 32%, transparent 68%,
+          rgba(0,0,0,0.42) 68%, rgba(0,0,0,0.42) 78%,
+          transparent 100%),
+        repeating-linear-gradient(0deg, #1b2028 0px, #1b2028 28px, #242b35 28px, #242b35 56px);
+    }
+
+    /* FASE 2 (150-300m): Trilha do Pântano de Lama */
+    .column-screen.scenery-phase-2 {
+      background:
+        radial-gradient(circle at 30% 25%, rgba(101, 163, 13, 0.25) 0%, transparent 35%),
+        radial-gradient(circle at 75% 65%, rgba(120, 53, 15, 0.45) 0%, transparent 40%),
+        repeating-linear-gradient(0deg, #1a2e05 0px, #1a2e05 32px, #253d09 32px, #253d09 64px) !important;
+      box-shadow: inset 0 0 40px rgba(20, 83, 45, 0.55);
+    }
+    .column-screen.scenery-phase-2 .vertical-track-zone {
+      border-top-color: #84cc16;
+      border-bottom-color: #84cc16;
+      background:
+        repeating-linear-gradient(to bottom, rgba(163, 230, 53, 0.4) 0px, rgba(163, 230, 53, 0.4) 14px, transparent 14px, transparent 32px) 50% 0 / 4px 100% no-repeat,
+        linear-gradient(90deg,
+          transparent 0%,
+          rgba(25, 10, 2, 0.65) 20%, rgba(25, 10, 2, 0.65) 33%,
+          transparent 33%, transparent 67%,
+          rgba(25, 10, 2, 0.65) 67%, rgba(25, 10, 2, 0.65) 80%,
+          transparent 100%),
+        radial-gradient(ellipse at 30% 35%, rgba(101, 163, 13, 0.28) 0%, transparent 45%),
+        repeating-linear-gradient(0deg, #3b1f0b 0px, #3b1f0b 30px, #4a2810 30px, #4a2810 60px);
+    }
+    .column-screen.scenery-phase-2 .vertical-track-zone::before,
+    .column-screen.scenery-phase-2 .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #65a30d 0px, #65a30d 16px, #3f6212 16px, #3f6212 32px);
+    }
+
+    /* FASE 3 (300-450m): Autopista de Cristal da Geleira Ártica */
+    .column-screen.scenery-phase-3 {
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.22) 0%, transparent 25%, rgba(186,230,253,0.2) 50%, transparent 75%, rgba(255,255,255,0.25) 100%),
+        repeating-linear-gradient(0deg, #082f49 0px, #082f49 30px, #0c4a6e 30px, #0c4a6e 60px) !important;
+      box-shadow: inset 0 0 45px rgba(186, 230, 253, 0.55);
+    }
+    .column-screen.scenery-phase-3 .vertical-track-zone {
+      border-top: 3px solid #e0f2fe;
+      border-bottom: 3px solid #e0f2fe;
+      background:
+        repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.75) 0px, rgba(255, 255, 255, 0.75) 18px, transparent 18px, transparent 36px) 50% 0 / 4px 100% no-repeat,
+        repeating-linear-gradient(-35deg, rgba(255,255,255,0.18) 0px, rgba(255,255,255,0.18) 14px, transparent 14px, transparent 44px),
+        linear-gradient(90deg, #0369a1 0%, #0284c7 25%, #38bdf8 50%, #0284c7 75%, #0369a1 100%);
+    }
+    .column-screen.scenery-phase-3 .vertical-track-zone::before,
+    .column-screen.scenery-phase-3 .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #ffffff 0px, #ffffff 16px, #7dd3fc 16px, #7dd3fc 32px);
+    }
+
+    /* FASE 4 (450-600m): Rodovia Cyber-Laser Neon (Synthwave) */
+    .column-screen.scenery-phase-4 {
+      background:
+        linear-gradient(90deg, rgba(168, 85, 247, 0.25) 0%, transparent 18%, transparent 82%, rgba(6, 182, 212, 0.25) 100%),
+        repeating-linear-gradient(0deg, #090418 0px, #090418 26px, #13092e 26px, #13092e 52px) !important;
+      box-shadow: inset 0 0 45px rgba(168, 85, 247, 0.5);
+    }
+    .column-screen.scenery-phase-4 .vertical-track-zone {
+      border-top: 3px solid #c084fc;
+      border-bottom: 3px solid #22d3ee;
+      background:
+        repeating-linear-gradient(to bottom, #22d3ee 0px, #22d3ee 18px, transparent 18px, transparent 36px) 50% 0 / 4px 100% no-repeat,
+        linear-gradient(90deg, transparent 24%, rgba(232, 121, 249, 0.22) 25%, transparent 26%, transparent 74%, rgba(34, 211, 238, 0.22) 75%, transparent 76%),
+        repeating-linear-gradient(0deg, rgba(192, 132, 252, 0.16) 0px, rgba(192, 132, 252, 0.16) 2px, #0f0728 2px, #0f0728 28px);
+    }
+    .column-screen.scenery-phase-4 .vertical-track-zone::before,
+    .column-screen.scenery-phase-4 .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #e879f9 0px, #e879f9 16px, #22d3ee 16px, #22d3ee 32px);
+      box-shadow: 0 0 12px #e879f9;
+    }
+
+    /* FASE 5 (600-750m): Passarela sobre Lava da Cratera Vulcânica */
+    .column-screen.scenery-phase-5 {
+      background:
+        radial-gradient(circle at 50% 50%, rgba(234, 88, 12, 0.35) 0%, transparent 65%),
+        repeating-linear-gradient(0deg, #1f0404 0px, #1f0404 24px, #360707 24px, #360707 48px) !important;
+      box-shadow: inset 0 0 55px rgba(239, 68, 68, 0.7);
+    }
+    .column-screen.scenery-phase-5 .vertical-track-zone {
+      border-top: 3px solid #f97316;
+      border-bottom: 3px solid #ef4444;
+      box-shadow: inset 0 0 42px rgba(239, 68, 68, 0.65), inset 0 0 16px rgba(250, 204, 21, 0.45);
+      background:
+        repeating-linear-gradient(to bottom, #f97316 0px, #f97316 16px, transparent 16px, transparent 32px) 50% 0 / 5px 100% no-repeat,
+        radial-gradient(ellipse at 25% 30%, rgba(234, 88, 12, 0.35) 0%, transparent 45%),
+        radial-gradient(ellipse at 75% 70%, rgba(220, 38, 38, 0.35) 0%, transparent 45%),
+        repeating-linear-gradient(0deg, #1c1917 0px, #1c1917 24px, #292524 24px, #292524 48px);
+    }
+    .column-screen.scenery-phase-5 .vertical-track-zone::before,
+    .column-screen.scenery-phase-5 .vertical-track-zone::after {
+      background: repeating-linear-gradient(to bottom, #facc15 0px, #facc15 14px, #ea580c 14px, #dc2626 28px);
+      box-shadow: 0 0 14px #f97316;
+    }
+
+    /* =================================================================
+       AMBIENTAÇÃO RICA NA PISTA: PRÉDIOS, MÁQUINAS, CARROS, BOLAS DE LAMA,
+       NEVE, NAVES ESPACIAIS E VULCÕES EM ERUPÇÃO
+       ================================================================= */
+    /* Diorama de Horizonte no topo da pista de cada raia */
+    .track-horizon-diorama {
+      position: absolute;
+      top: 0;
+      left: 14px;
+      right: 14px;
+      height: 62px;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+      border-bottom: 2px solid rgba(255,255,255,0.2);
+      background: linear-gradient(180deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.35) 100%);
+    }
+
+    /* Camada de partículas climáticas (Neve na Fase 3, Feixes/Estrelas na Fase 4, Brasas Vulcânicas na Fase 5) */
+    .ambient-fx-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      overflow: hidden;
+    }
+
+    /* Objetos de cenário nas margens da pista que rolam conforme a distância */
+    .track-scenery-prop {
+      position: absolute;
+      z-index: 2;
+      pointer-events: none;
+      transform: translateY(50%);
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,0.55));
+    }
+
+    .track-scenery-prop.side-left {
+      left: 16px;
+    }
+
+    .track-scenery-prop.side-right {
+      right: 16px;
+    }
+
+    /* Animações vivas dos objetos de cenário */
+    .prop-mudball-bounce {
+      animation: mudBallBounce 0.9s ease-in-out infinite alternate;
+    }
+
+    @keyframes mudBallBounce {
+      0% { transform: translateY(0) scale(1.06, 0.92); }
+      100% { transform: translateY(-10px) scale(0.94, 1.06) rotate(12deg); }
+    }
+
+    .prop-ufo-hover {
+      animation: ufoHoverMove 1.4s ease-in-out infinite alternate;
+    }
+
+    @keyframes ufoHoverMove {
+      0% { transform: translateY(-4px) translateX(-4px) rotate(-4deg); }
+      100% { transform: translateY(5px) translateX(5px) rotate(4deg); }
+    }
+
+    .prop-volcano-erupt .lava-plume {
+      animation: volcanoPlumePulse 0.55s ease-in-out infinite alternate;
+      transform-origin: 50% 100%;
+    }
+
+    @keyframes volcanoPlumePulse {
+      0% { transform: scale(0.9, 0.85); opacity: 0.85; }
+      100% { transform: scale(1.12, 1.2); opacity: 1; }
+    }
+
+    .prop-machine-rumble {
+      animation: machineRumble 0.3s ease-in-out infinite alternate;
+    }
+
+    @keyframes machineRumble {
+      0% { transform: translateY(0px); }
+      100% { transform: translateY(-2px); }
+    }
+
+    /* Flocos de neve caindo (Fase 3) */
+    .snow-flake {
+      position: absolute;
+      top: -12px;
+      width: var(--sz, 7px);
+      height: var(--sz, 7px);
+      background: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 6px #bae6fd;
+      opacity: 0.9;
+      animation: snowFallAnim var(--dur, 3.2s) linear infinite;
+      animation-delay: var(--dly, 0s);
+    }
+
+    @keyframes snowFallAnim {
+      0% { transform: translateY(-10px) translateX(0px); opacity: 0.95; }
+      50% { transform: translateY(210px) translateX(12px); }
+      100% { transform: translateY(440px) translateX(-8px); opacity: 0.2; }
+    }
+
+    /* Brasas/fagulhas de vulcão subindo (Fase 5) */
+    .lava-ember {
+      position: absolute;
+      bottom: -10px;
+      width: var(--sz, 6px);
+      height: var(--sz, 6px);
+      background: #facc15;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #ef4444, 0 0 4px #f97316;
+      animation: emberRiseAnim var(--dur, 2.4s) ease-out infinite;
+      animation-delay: var(--dly, 0s);
+    }
+
+    @keyframes emberRiseAnim {
+      0% { transform: translateY(0) translateX(0) scale(1); opacity: 1; }
+      60% { transform: translateY(-220px) translateX(-14px) scale(0.8); opacity: 0.85; }
+      100% { transform: translateY(-420px) translateX(10px) scale(0.2); opacity: 0; }
+    }
+
+    /* Estrelas / Feixes Cyber passando (Fase 4) */
+    .cyber-star {
+      position: absolute;
+      width: 3px;
+      height: 18px;
+      background: linear-gradient(180deg, #22d3ee, transparent);
+      box-shadow: 0 0 6px #22d3ee;
+      animation: snowFallAnim var(--dur, 1.8s) linear infinite;
+      animation-delay: var(--dly, 0s);
+    }
+
+    /* Overlay Cinematográfico de Transição de Fase */
+    .phase-transition-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, rgba(15,23,42,0.92) 0%, rgba(0,0,0,0.78) 100%);
+      animation: phaseOverlayAnim 1.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes phaseOverlayAnim {
+      0% { opacity: 0; clip-path: circle(0% at 50% 50%); }
+      18% { opacity: 1; clip-path: circle(120% at 50% 50%); }
+      78% { opacity: 1; clip-path: circle(120% at 50% 50%); }
+      100% { opacity: 0; clip-path: circle(150% at 50% 50%); }
+    }
+
+    .phase-transition-card {
+      background: #0f172a;
+      border: 4px solid var(--ph-color, #facc15);
+      border-radius: 22px;
+      padding: 16px 22px;
+      text-align: center;
+      box-shadow: 0 0 35px var(--ph-color, #facc15), 0 12px 24px rgba(0,0,0,0.65);
+      transform: scale(0.8);
+      animation: phaseCardPop 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      max-width: 90%;
+    }
+
+    @keyframes phaseCardPop {
+      0% { transform: scale(0.4) translateY(40px); }
+      22% { transform: scale(1.06) translateY(0px); }
+      35% { transform: scale(1) translateY(0px); }
+      80% { transform: scale(1) translateY(0px); }
+      100% { transform: scale(1.15) translateY(-30px); }
+    }
+
+    .phase-transition-icon {
+      font-size: 2.5rem;
+      line-height: 1;
+      margin-bottom: 6px;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+    }
+
+    .phase-transition-kicker {
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: var(--ph-color, #facc15);
+      text-transform: uppercase;
+    }
+
+    .phase-transition-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #ffffff;
+      margin: 3px 0;
+      text-transform: uppercase;
+    }
+
+    .phase-transition-sub {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #cbd5e1;
+      background: rgba(255,255,255,0.08);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-top: 4px;
+      display: inline-block;
+    }
+
+    /* =================================================================
+       SISTEMA DE 5 FASES (750m = 5x 150m) + OBSTÁCULOS INEVITÁVEIS
+       ================================================================= */
+    .phase-hud-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      margin-top: 3px;
+    }
+
+    .phase-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      color: #facc15;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 2px 11px;
+      border-radius: 999px;
+      border: 2px solid #111;
+      box-shadow: 0 2px 0 rgba(0,0,0,0.35);
+      letter-spacing: 0.4px;
+    }
+
+    .phase-badge.phase-5-fire {
+      background: linear-gradient(90deg, #7f1d1d, #dc2626, #ea580c);
+      color: #fff;
+      border-color: #facc15;
+      animation: fireBadgePulse 0.7s ease-in-out infinite alternate;
+    }
+
+    @keyframes fireBadgePulse {
+      0% { transform: scale(1); box-shadow: 0 0 6px #ef4444; }
+      100% { transform: scale(1.05); box-shadow: 0 0 14px #facc15; }
+    }
+
+    /* Banner de Desafio de Obstáculo Inevitável */
+    .obstacle-challenge-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.7rem;
+      font-weight: 900;
+      padding: 3px 11px;
+      border-radius: 8px;
+      border: 2px solid #111;
+      background: linear-gradient(90deg, #f59e0b, #ea580c);
+      color: #fff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+      animation: challengePulse 0.45s ease-in-out infinite alternate;
+    }
+
+    .obstacle-challenge-banner.visible {
+      display: inline-flex;
+    }
+
+    @keyframes challengePulse {
+      from { transform: scale(0.98); box-shadow: 0 0 6px #f59e0b; }
+      to { transform: scale(1.03); box-shadow: 0 0 16px #facc15; }
+    }
+
+    /* QTE Box quando está desafiando um obstáculo bloqueando a pista */
+    .qte-box.challenging-obstacle {
+      border: 3.5px solid #facc15;
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.55), inset 0 2px 6px rgba(255,255,255,0.7);
+      background: linear-gradient(180deg, #fef08a 0%, #c6d1d8 28%);
+    }
+
+    /* Indicador do Ciclo dos Jatos de Fogo (Fase 5) */
+    .fire-jet-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      font-weight: 900;
+      padding: 3px 12px;
+      border-radius: 8px;
+      border: 2px solid #111;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.35);
+    }
+
+    .fire-jet-banner.visible {
+      display: inline-flex;
+    }
+
+    .fire-jet-banner.state-safe {
+      background: #16a34a;
+      color: #fff;
+    }
+
+    .fire-jet-banner.state-warn {
+      background: #facc15;
+      color: #111;
+      animation: warnBlink 0.25s ease-in-out infinite alternate;
+    }
+
+    .fire-jet-banner.state-fire {
+      background: #dc2626;
+      color: #fff;
+      border-color: #facc15;
+      animation: fireAlertShake 0.18s ease-in-out infinite;
+    }
+
+    @keyframes warnBlink {
+      from { opacity: 0.75; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1.03); }
+    }
+
+    @keyframes fireAlertShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-3px); }
+      75% { transform: translateX(3px); }
+    }
+
+    /* Portais de divisão de Fases na pista (150m, 300m, 450m, 600m) */
+    .col-meter-line.phase-gate {
+      height: 22px;
+      background: repeating-linear-gradient(135deg, #0f172a 0px, #0f172a 12px, #facc15 12px, #facc15 24px);
+      border-top: 2.5px solid #fff;
+      border-bottom: 2.5px solid #fff;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-left: 0;
+      z-index: 3;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.5);
+    }
+
+    .col-meter-line.phase-gate span {
+      background: #0f172a;
+      color: #facc15;
+      padding: 2px 12px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      border: 2px solid #facc15;
+      letter-spacing: 0.5px;
+    }
+
+    /* =================================================================
+       OBSTÁCULOS DE LARGURA TOTAL (INEVITÁVEIS DE ATRAVESSAR SEM DESAFIAR)
+       ================================================================= */
+    .track-obstacle {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 18px;
+      z-index: 3;
+      transform: translateY(50%);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    /* Quando o corredor está travado exatamente neste obstáculo */
+    .track-obstacle.locked-barrier {
+      z-index: 5;
+      filter: drop-shadow(0 0 12px #facc15);
+      animation: lockedBarrierPulse 0.55s ease-in-out infinite alternate;
+    }
+
+    @keyframes lockedBarrierPulse {
+      0% { transform: translateY(50%) scale(1); }
+      100% { transform: translateY(50%) scale(1.03); }
+    }
+
+    /* Quando o obstáculo já foi vencido/quebrado pelo corredor */
+    .track-obstacle.cleared-barrier {
+      opacity: 0.32;
+      filter: grayscale(0.7);
+    }
+
+    .barrier-lock-tag {
+      background: #dc2626;
+      color: #fff;
+      border: 2px solid #facc15;
+      font-size: 0.62rem;
+      font-weight: 900;
+      padding: 1px 9px;
+      border-radius: 999px;
+      margin-bottom: 3px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+    }
+
+    .track-obstacle.cleared-barrier .barrier-lock-tag {
+      background: #16a34a;
+      border-color: #fff;
+    }
+
+    .obs-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.65rem;
+      font-weight: 900;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 2px solid #111;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    }
+
+    /* Fase 1: Barricada Inteira de Cones e Vigas de Obras */
+    .obs-cone-barricade {
+      width: 100%;
+      height: 24px;
+      background: repeating-linear-gradient(-45deg, #f97316 0px, #f97316 14px, #111827 14px, #111827 28px);
+      border: 2.5px solid #fff;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+    }
+
+    /* Fase 2: Trincheira de Lama Profunda de Ponta a Ponta */
+    .obs-mud-trench {
+      width: 100%;
+      height: 26px;
+      background: radial-gradient(ellipse at center, #78350f 30%, #451a03 75%, #290f02 100%);
+      border-top: 3px dashed #a3e635;
+      border-bottom: 3px dashed #a3e635;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.6), inset 0 2px 6px rgba(255,255,255,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fef08a;
+      font-size: 0.63rem;
+      font-weight: 900;
+    }
+
+    /* Fase 3: Muralha de Gelo Ártico de Ponta a Ponta */
+    .obs-ice-wall {
+      width: 100%;
+      height: 26px;
+      background: linear-gradient(90deg, #0284c7, #bae6fd, #38bdf8, #e0f2fe, #0284c7);
+      border: 2.5px solid #fff;
+      border-radius: 8px;
+      box-shadow: 0 0 14px rgba(56,189,248,0.8), inset 0 2px 4px #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #082f49;
+      font-size: 0.63rem;
+      font-weight: 900;
+    }
+
+    /* Fase 4: Portão Duplo de Lasers Elétricos */
+    .obs-laser-beam {
+      width: 100%;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 7, 40, 0.75);
+      border-radius: 8px;
+      padding: 0 4px;
+      border: 1.5px solid #c084fc;
+    }
+
+    .laser-node {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #a855f7;
+      border: 2px solid #fff;
+      box-shadow: 0 0 10px #d8b4fe;
+    }
+
+    .laser-ray {
+      flex: 1;
+      height: 6px;
+      background: linear-gradient(90deg, #c084fc, #f0abfc, #22d3ee, #c084fc);
+      box-shadow: 0 0 12px #e879f9;
+      animation: laserFlicker 0.22s infinite alternate;
+    }
+
+    @keyframes laserFlicker {
+      0% { opacity: 0.75; transform: scaleY(0.85); }
+      100% { opacity: 1; transform: scaleY(1.35); }
+    }
+
+    /* Fase 5 (600m-750m): PORTÕES DE JATOS DE FOGO */
+    .obs-fire-jet-row {
+      width: 100%;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .fire-nozzle {
+      width: 22px;
+      height: 20px;
+      background: linear-gradient(180deg, #475569, #1e293b);
+      border: 2px solid #111;
+      border-radius: 4px;
+      z-index: 3;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fire-nozzle::after {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #dc2626;
+    }
+
+    .obs-fire-jet-row.jet-warn .fire-nozzle::after {
+      background: #facc15;
+      box-shadow: 0 0 10px #facc15;
+    }
+
+    .obs-fire-jet-row.jet-active .fire-nozzle::after {
+      background: #fff;
+      box-shadow: 0 0 12px #f97316;
+    }
+
+    .fire-stream {
+      flex: 1;
+      height: 6px;
+      margin: 0 2px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 8px, transparent 8px, transparent 16px);
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.6rem;
+      font-weight: 900;
+      color: rgba(255,255,255,0.65);
+    }
+
+    /* Quando está aquecendo (WARN) */
+    .obs-fire-jet-row.jet-warn .fire-stream {
+      height: 12px;
+      background: linear-gradient(90deg, #f97316, rgba(250, 204, 21, 0.7), #f97316);
+      box-shadow: 0 0 12px #f97316;
+      color: #111;
+    }
+
+    /* Quando o JATO DE FOGO está ATIVO! */
+    .obs-fire-jet-row.jet-active .fire-stream {
+      height: 26px;
+      background: linear-gradient(180deg, #dc2626 0%, #f97316 25%, #facc15 50%, #f97316 75%, #dc2626 100%);
+      box-shadow: 0 0 20px #ef4444, 0 0 34px #f97316;
+      border-top: 2px solid #fef08a;
+      border-bottom: 2px solid #fef08a;
+      color: #111;
+      animation: activeFlameRoar 0.12s ease-in-out infinite alternate;
+    }
+
+    @keyframes activeFlameRoar {
+      0% { transform: scaleY(0.92); filter: brightness(1); }
+      100% { transform: scaleY(1.16); filter: brightness(1.2); }
+    }
+
+    /* Animação de Dano / Queimadura quando erra obstáculo ou avança no Jato de Fogo */
+    .character-figure.hit-hazard {
+      animation: burnOrHitAnim 0.68s ease forwards;
+    }
+
+    @keyframes burnOrHitAnim {
+      0% { transform: translate(0, 0) rotate(0deg); filter: brightness(1); }
+      15% { transform: translate(-10px, 8px) rotate(-12deg); filter: brightness(2) sepia(1) hue-rotate(-35deg) saturate(5); }
+      35% { transform: translate(10px, 14px) rotate(12deg); filter: brightness(0.4) contrast(2); }
+      55% { transform: translate(-8px, 10px) rotate(-8deg); filter: brightness(1.8) sepia(1) hue-rotate(-35deg) saturate(4); }
+      80% { transform: translate(4px, 4px) rotate(4deg); filter: brightness(0.7); }
+      100% { transform: translate(0, 0) rotate(0deg); filter: drop-shadow(0 6px 8px rgba(0,0,0,0.28)); }
+    }
+
+    .hazard-penalty-label {
+      position: absolute;
+      top: -40px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-weight: 900;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 2.5px solid #111;
+      background: #dc2626;
+      color: #fff;
+      white-space: nowrap;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      animation: boostTextFloat 0.85s ease-out forwards;
+      z-index: 12;
+    }
+
+    /* =========================================================================
+       PLACAR FINAL / PÓDIO COM IMAGEM (Exibido após 2 corredores finalizarem!)
+       ========================================================================= */
+    #podium-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: radial-gradient(circle at 50% 35%, rgba(15, 23, 42, 0.92), rgba(2, 6, 23, 0.98));
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      animation: podiumFadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #podium-overlay.active {
+      display: flex;
+    }
+
+    @keyframes podiumFadeIn {
+      0% { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .podium-modal-card {
+      width: min(940px, 96vw);
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 5px solid #facc15;
+      border-radius: 26px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.85), 0 0 40px rgba(250, 204, 21, 0.35);
+      padding: 22px 28px 24px;
+      color: #fff;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .podium-banner-img-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: linear-gradient(90deg, rgba(250,204,21,0.12), rgba(250,204,21,0.28), rgba(250,204,21,0.12));
+      border: 2.5px solid rgba(250,204,21,0.55);
+      border-radius: 18px;
+      padding: 12px 20px;
+      margin-bottom: 18px;
+    }
+
+    .podium-trophy-img {
+      width: 96px;
+      height: 96px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,0.55));
+      animation: trophyPulse 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes trophyPulse {
+      0% { transform: translateY(0) scale(1) rotate(-3deg); }
+      100% { transform: translateY(-6px) scale(1.06) rotate(3deg); }
+    }
+
+    .podium-title-group {
+      text-align: left;
+    }
+
+    .podium-kicker {
+      display: inline-block;
+      background: #facc15;
+      color: #111;
+      font-weight: 900;
+      font-size: 0.74rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .podium-main-title {
+      font-size: 1.85rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 3px 0 #000;
+      letter-spacing: 0.5px;
+      line-height: 1.1;
+    }
+
+    .podium-sub {
+      font-size: 0.88rem;
+      color: #cbd5e1;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .podium-stage {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 18px;
+      margin: 14px 0 20px;
+      min-height: 290px;
+      padding-top: 16px;
+    }
+
+    .podium-column {
+      flex: 1;
+      max-width: 250px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .podium-avatar-frame {
+      position: relative;
+      width: 118px;
+      height: 124px;
+      border-radius: 20px;
+      background: radial-gradient(circle at 50% 40%, rgba(255,255,255,0.22), rgba(15,23,42,0.85));
+      border: 3.5px solid #fff;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .podium-column.place-1 .podium-avatar-frame {
+      width: 134px;
+      height: 140px;
+      border-color: #facc15;
+      box-shadow: 0 0 28px rgba(250, 204, 21, 0.55);
+      transform: translateY(-4px);
+    }
+
+    .podium-column.place-2 .podium-avatar-frame {
+      border-color: #cbd5e1;
+    }
+
+    .podium-column.place-3 .podium-avatar-frame {
+      border-color: #f97316;
+    }
+
+    .podium-avatar-svg {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .podium-avatar-svg svg {
+      width: 92%;
+      height: 92%;
+    }
+
+    .podium-medal-badge {
+      position: absolute;
+      top: -14px;
+      right: -12px;
+      font-size: 1.55rem;
+      background: #0f172a;
+      border: 2.5px solid #facc15;
+      border-radius: 999px;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+    }
+
+    .podium-runner-name {
+      font-size: 1.1rem;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      margin-bottom: 2px;
+    }
+
+    .podium-runner-dist {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: #facc15;
+      background: rgba(0,0,0,0.45);
+      padding: 2px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .podium-pedestal {
+      width: 100%;
+      border-radius: 14px 14px 6px 6px;
+      border: 3px solid #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #111;
+      box-shadow: inset 0 5px 0 rgba(255,255,255,0.4);
+    }
+
+    .podium-column.place-1 .podium-pedestal {
+      height: 112px;
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      font-size: 1.65rem;
+    }
+
+    .podium-column.place-2 .podium-pedestal {
+      height: 82px;
+      background: linear-gradient(180deg, #f1f5f9 0%, #94a3b8 100%);
+      font-size: 1.35rem;
+    }
+
+    .podium-column.place-3 .podium-pedestal {
+      height: 62px;
+      background: linear-gradient(180deg, #fdba74 0%, #c2410c 100%);
+      color: #fff;
+      font-size: 1.2rem;
+    }
+
+    .podium-pedestal span {
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      opacity: 0.9;
+    }
+
+    .podium-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 6px;
+    }
+
+    .podium-btn {
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 900;
+      font-size: 0.95rem;
+      padding: 11px 24px;
+      border-radius: 12px;
+      border: 3px solid #111;
+      background: #22c55e;
+      color: #111;
+      box-shadow: 0 5px 0 #111;
+      transition: transform 0.1s;
+    }
+
+    .podium-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+    }
+
+    .podium-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #111;
+    }
+
+    .podium-cmd-hint {
+      font-size: 0.76rem;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+  </style>
+  <script src="lib/paho-mqtt.min.js"></script>
+</head>
+<body>
+  <!-- MQTT Connection Status Banner -->
+  <div id="mqtt-status-bar" style="position: fixed; top: 12px; right: 16px; z-index: 99999; background: rgba(15,23,42,0.92); border: 2px solid #334155; border-radius: 30px; padding: 6px 16px; display: flex; align-items: center; gap: 10px; font-family: monospace; font-size: 0.85rem; color: #f8fafc; box-shadow: 0 4px 15px rgba(0,0,0,0.5); backdrop-filter: blur(8px);">
+    <span id="mqtt-indicator" style="width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 10px #ef4444; display: inline-block;"></span>
+    <span id="mqtt-status-text" style="font-weight: 700;">MQTT: Desconectado</span>
+    <button onclick="reconnectMQTTClient()" style="background: #3b82f6; color: white; border: none; border-radius: 12px; padding: 2px 10px; font-size: 0.75rem; cursor: pointer; font-weight: bold;">Reconectar</button>
+  </div>
+
+
+  <!-- =================================================================
+       RAIA 1: BOTÃO (Verde - Robô Parrudo Push-Button)
+       ================================================================= -->
+  <div class="column-screen col-botao scenery-phase-1" id="col-botao">
+    <div class="header-info">
+      <h2 class="sensor-title">BOTÃO</h2>
+      <span class="player-meter-sub" id="pos-botao">Pista: 0m / 750m</span>
+      <div class="phase-hud-bar">
+        <span class="phase-badge" id="phase-botao">FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆</span>
+        <span class="obstacle-challenge-banner" id="obs-hud-botao">⚔️ BARREIRA! DESAFIE P/ ATRAVESSAR!</span>
+        <span class="fire-jet-banner" id="fire-hud-botao">🟢 FOGO APAGADO — AVANCE!</span>
+      </div>
+    </div>
+
+    <div class="vertical-track-zone" id="track-botao">
+      <div class="track-horizon-diorama" id="horizon-botao"></div>
+      <div class="col-distance-ruler" id="ruler-botao"></div>
+      <div class="ambient-fx-layer" id="ambient-botao"></div>
+      <div class="stick-runner" id="r-botao">
+        <div class="thought-bubble" id="b-botao">0m</div>
+        <div class="character-figure" id="svg-botao"></div>
+        <span class="control-tag"><span class="tag-red-dot"></span> PUSH BUTTON</span>
+      </div>
+    </div>
+
+    <div class="qte-box" id="qte-botao">
+      <div class="qte-timer-header">
+        <div class="qte-timer-top">
+          <span style="color:#4ade80;">🔘 PISTÃO PUSH-BUTTON</span>
+          <span class="qte-combo-pill" id="combo-botao">PISTA LIVRE (+15m)</span>
+        </div>
+      </div>
+      <div class="botao-console-row">
+        <div class="arcade-push-btn-illust" id="arcade-btn-illust" onclick="hitBotao()" title="Aperte [ESPAÇO] ou Clique!">
+          <svg width="38" height="36" viewBox="0 0 44 42">
+            <!-- Base metálica e mola do botão -->
+            <rect x="6" y="28" width="32" height="10" rx="3" fill="#64748b" stroke="#111" stroke-width="2.5"/>
+            <path d="M15 28 L29 24 L15 20 L29 17" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Tampa vermelha do Push Button -->
+            <rect x="8" y="6" width="28" height="14" rx="6" fill="#ef4444" stroke="#111" stroke-width="2.5"/>
+            <ellipse cx="18" cy="10" rx="6" ry="2.2" fill="rgba(255,255,255,0.65)"/>
+          </svg>
+          <span>[ESPAÇO]</span>
+        </div>
+        <div class="botao-track" onclick="hitBotao()">
+          <div class="botao-target-zone" id="zone"></div>
+          <div class="botao-red-ball" id="ball"></div>
+        </div>
+      </div>
+      <div class="qte-hint" id="hint-botao">[ESPAÇO] ou Clique no botão quando a esfera cruzar o alvo! (+15m)</div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       RAIA 2: ULTRASSOM (Rosa - Robô Circuito HC-SR04)
+       ================================================================= -->
+  <div class="column-screen col-ultrassom scenery-phase-1" id="col-ultrassom">
+    <div class="header-info">
+      <h2 class="sensor-title">ULTRASSOM</h2>
+      <span class="player-meter-sub" id="pos-ultrassom">Pista: 0m / 750m</span>
+      <div class="phase-hud-bar">
+        <span class="phase-badge" id="phase-ultrassom">FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆</span>
+        <span class="obstacle-challenge-banner" id="obs-hud-ultrassom">⚔️ BARREIRA! DESAFIE P/ ATRAVESSAR!</span>
+        <span class="fire-jet-banner" id="fire-hud-ultrassom">🟢 FOGO APAGADO — AVANCE!</span>
+      </div>
+    </div>
+
+    <div class="vertical-track-zone" id="track-ultrassom">
+      <div class="track-horizon-diorama" id="horizon-ultrassom"></div>
+      <div class="col-distance-ruler" id="ruler-ultrassom"></div>
+      <div class="ambient-fx-layer" id="ambient-ultrassom"></div>
+      <div class="stick-runner" id="r-ultrassom">
+        <div class="thought-bubble" id="b-ultrassom">0m</div>
+        <div class="character-figure" id="svg-ultrassom"></div>
+        <span class="control-tag">SENSOR HC-SR04</span>
+      </div>
+    </div>
+
+    <div class="qte-box" id="qte-ultrassom">
+      <div class="qte-timer-header">
+        <div class="qte-timer-top">
+          <span style="color:#f472b6;">📡 SONAR HC-SR04</span>
+          <span class="qte-combo-pill" id="combo-ultrassom">PISTA LIVRE (+20m)</span>
+        </div>
+      </div>
+      <div class="ultrassom-content">
+        <!-- Visor Ilustrativo de Radar / Ondas Sônicas em Tempo Real -->
+        <div class="sonar-radar-screen">
+          <div class="sonar-sensor-head">
+            <svg width="28" height="34" viewBox="0 0 30 36">
+              <rect x="2" y="3" width="20" height="30" rx="3" fill="#0284c7" stroke="#fff" stroke-width="1.8"/>
+              <circle cx="12" cy="11" r="6" fill="#cbd5e1" stroke="#111" stroke-width="1.8"/>
+              <circle cx="12" cy="11" r="2.5" fill="#334155"/>
+              <circle cx="12" cy="25" r="6" fill="#cbd5e1" stroke="#111" stroke-width="1.8"/>
+              <circle cx="12" cy="25" r="2.5" fill="#334155"/>
+            </svg>
+          </div>
+          <div class="sonar-wave-rings">)))</div>
+          <div class="sonar-track-area">
+            <div class="sonar-target-gate" id="u-visual-tgt" style="left: 58%;">ALVO</div>
+            <div class="sonar-echo-object" id="u-visual-cur" style="left: 27%;"></div>
+          </div>
+        </div>
+        <div class="ultrassom-row">
+          <span>ECO ATUAL: <strong id="u-cur" style="color:#38bdf8;">15cm</strong></span>
+          <span>ALVO SONAR: <strong class="target-num-pop" id="u-tgt">30cm</strong></span>
+        </div>
+        <div class="ultrassom-slider-row">
+          <input type="range" min="2" max="50" value="15" class="ultrassom-slider" id="u-slider" />
+          <div class="ultrassom-bar" title="Sincronia do Eco"><div class="ultrassom-fill" id="u-fill"></div></div>
+        </div>
+      </div>
+      <div class="qte-hint" id="hint-ultrassom">Alinhe o bloco de eco no alvo (Mouse ou W/S) (+20m)</div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       RAIA 3: POTENCIÔMETRO (Azul Ciano - Robô Cofre Knob 1/2 Volta)
+       ================================================================= -->
+  <div class="column-screen col-potenciometro scenery-phase-1" id="col-pot">
+    <div class="header-info">
+      <h2 class="sensor-title">POTENCIOMETRO</h2>
+      <span class="player-meter-sub" id="pos-pot">Pista: 0m / 750m</span>
+      <div class="phase-hud-bar">
+        <span class="phase-badge" id="phase-pot">FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆</span>
+        <span class="obstacle-challenge-banner" id="obs-hud-pot">⚔️ BARREIRA! DESAFIE P/ ATRAVESSAR!</span>
+        <span class="fire-jet-banner" id="fire-hud-pot">🟢 FOGO APAGADO — AVANCE!</span>
+      </div>
+    </div>
+
+    <div class="vertical-track-zone" id="track-pot">
+      <div class="track-horizon-diorama" id="horizon-pot"></div>
+      <div class="col-distance-ruler" id="ruler-pot"></div>
+      <div class="ambient-fx-layer" id="ambient-pot"></div>
+      <div class="stick-runner" id="r-pot">
+        <div class="thought-bubble" id="b-pot">0m</div>
+        <div class="character-figure" id="svg-pot"></div>
+        <span class="control-tag">KNOB 1/2 VOLTA</span>
+      </div>
+    </div>
+
+    <div class="qte-box" id="qte-pot">
+      <div class="qte-timer-header">
+        <div class="qte-timer-top">
+          <span id="timer-txt-pot">⏱️ TEMPO: 6.0s</span>
+          <span class="qte-combo-pill" id="combo-pot">PISTA LIVRE (+15m)</span>
+        </div>
+        <div class="qte-timer-track"><div class="qte-timer-fill" id="timer-bar-pot"></div></div>
+      </div>
+      <div class="pot-wrapper">
+        <div class="pot-half-wrap">
+          <span class="pot-scale-label deg-0">0°</span>
+          <span class="pot-scale-label deg-90">90°</span>
+          <span class="pot-scale-label deg-180">180°</span>
+          <div class="pot-dial" id="pot-dial">
+            <div class="pot-target-marker" id="pot-tgt"><div class="pot-target-dot"></div></div>
+            <div class="pot-wedge" id="pot-wedge"></div>
+            <div class="pot-center-pin"></div>
+          </div>
+        </div>
+        <div style="font-weight:800; font-size:0.76rem; min-width: 162px; text-align:left;">
+          <span class="pot-dir-badge" id="pot-dir-badge">↺ GIRE P/ ESQUERDA ATÉ 35°</span>
+          <div style="display:flex; justify-content:space-between; gap:8px; color:#e2e8f0;">
+            <span>Ponteiro: <strong id="p-cur" style="color:#38bdf8;">90°</strong></span>
+            <span>Senha: <strong class="target-num-pop" id="p-tgt">35°</strong></span>
+          </div>
+          <div class="pot-lock-bar" title="Mantenha no ponto sem passar direto!">
+            <div class="pot-lock-fill" id="pot-lock-fill"></div>
+          </div>
+          <div style="font-size:0.66rem; color:#94a3b8; margin-top:2px;" id="hint-pot">Gire c/ calma no sentido certo e pare no ponto!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       PLACAR FINAL / PÓDIO COM IMAGEM (Exibido após 2 corredores finalizarem!)
+       ================================================================= -->
+  <div id="podium-overlay">
+    <div class="podium-modal-card">
+      <div class="podium-banner-img-wrap">
+        <img
+          id="podium-hero-img"
+          class="podium-trophy-img"
+          alt="Troféu da Corrida de Sensores"
+          src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='45%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fef08a'/%3E%3Cstop offset='100%25' stop-color='%23ca8a04'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='70' cy='70' r='62' fill='%230f172a' stroke='%23facc15' stroke-width='5'/%3E%3C!-- Bandeiras Quadriculadas Cruzadas --%3E%3Cline x1='30' y1='115' x2='55' y2='25' stroke='%23cbd5e1' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M16 32 Q34 22 52 32 L46 54 Q28 44 10 54 Z' fill='%23fff' stroke='%23111' stroke-width='2.5'/%3E%3Cpath d='M16 32 L28 29 L25 40 L13 43 Z M38 28 L50 32 L47 43 L35 39 Z' fill='%23111'/%3E%3Cline x1='110' y1='115' x2='85' y2='25' stroke='%23cbd5e1' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M88 32 Q106 22 124 32 L130 54 Q112 44 94 54 Z' fill='%23fff' stroke='%23111' stroke-width='2.5'/%3E%3Cpath d='M90 32 L102 29 L105 40 L93 43 Z M112 28 L124 32 L127 43 L115 39 Z' fill='%23111'/%3E%3C!-- Alças da Taça --%3E%3Cpath d='M42 46 C22 46 24 74 46 76' fill='none' stroke='%23facc15' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M98 46 C118 46 116 74 94 76' fill='none' stroke='%23facc15' stroke-width='6' stroke-linecap='round'/%3E%3C!-- Corpo da Taça de Ouro --%3E%3Cpath d='M42 36 L98 36 L92 74 C90 92 50 92 48 74 Z' fill='url(%23g)' stroke='%23111' stroke-width='3.5' stroke-linejoin='round'/%3E%3Crect x='63' y='86' width='14' height='18' fill='%23eab308' stroke='%23111' stroke-width='3'/%3E%3Crect x='46' y='104' width='48' height='14' rx='4' fill='%23475569' stroke='%23111' stroke-width='3'/%3E%3Crect x='54' y='108' width='32' height='6' rx='2' fill='%23facc15'/%3E%3C!-- Estrela Central --%3E%3Cpolygon points='70,45 74,55 85,55 76,62 79,72 70,66 61,72 64,62 55,55 66,55' fill='%23fff' stroke='%23ca8a04' stroke-width='1.5'/%3E%3C/svg%3E"
+        />
+        <div class="podium-title-group">
+          <span class="podium-kicker" id="podium-kicker-badge">🏁 FIM DE PROVA — 2 CORREDORES CRUZARAM 750m!</span>
+          <div class="podium-main-title">🏆 PLACAR OFICIAL DOS SENSORES 🏆</div>
+          <div class="podium-sub" id="podium-summary-sub">Confira a classificação final e o pódio ilustrado dos campeões!</div>
+        </div>
+      </div>
+
+      <div class="podium-stage" id="podium-stage"></div>
+
+      <div class="podium-actions">
+        <button class="podium-btn" onclick="resetRaceFromPodium()">🔄 JOGAR NOVAMENTE (LARGADA 0m)</button>
+        <button class="podium-btn" style="background:#38bdf8;" onclick="closePodiumScoreboard()">👀 CONTINUAR VENDO A PISTA</button>
+      </div>
+      <div class="podium-cmd-hint">💡 Comando de teste no Console (F12): <code>testarPlacar()</code></div>
+    </div>
+  </div>
+
+  <script>
+    const TRACK_LENGTH_M = 750;
+    const PHASE_LENGTH_M = 150; // 5 fases de 150m = 750m
+    const FIXED_ZONE_WIDTH = 24; // Largura fixa do quadrado verde do Push Button (não diminui!)
+
+    // Configuração das 5 Fases (cenários distintos + transição + obstáculos inevitáveis; sem tempo e com zona fixa no Push Button)
+    const PHASES = [
+      {
+        num: 1,
+        minM: 0,
+        maxM: 150,
+        title: 'FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆',
+        gateLabel: '🚧 FASE 1: ASFALTO EM OBRAS',
+        sceneryTitle: 'ASFALTO EM OBRAS',
+        scenerySub: 'Quebre as Barricadas de Cones para passar!',
+        icon: '🚧',
+        themeColor: '#f97316',
+        obsType: 'cone',
+        obsName: 'BARRICADA DE CONES',
+        penaltyM: 5,
+        penaltyMsg: '🚧 BATEU NA BARRICADA! -5m',
+        ballSpeed: 1.05,
+        zoneWidth: FIXED_ZONE_WIDTH,
+        uTol: 3,
+        uFillSpeed: 3.2,
+        potTol: 10,
+        normalTimeFrames: 360,    // 6.0s p/ Potenciômetro na pista livre
+        challengeTimeFrames: 270  // 4.5s p/ Potenciômetro no Desafio
+      },
+      {
+        num: 2,
+        minM: 150,
+        maxM: 300,
+        title: 'FASE 2/5: 🟤 PÂNTANO DE LAMA ★★☆☆☆',
+        gateLabel: '🟤 FASE 2: PÂNTANO DE LAMA (150m)',
+        sceneryTitle: 'PÂNTANO DE LAMA',
+        scenerySub: 'Trincheiras viscosas! Desafie p/ desatolar!',
+        icon: '🟤',
+        themeColor: '#a3e635',
+        obsType: 'mud',
+        obsName: 'TRINCHEIRA DE LAMA',
+        penaltyM: 8,
+        penaltyMsg: '🟤 AFUNDOU NA LAMA! -8m',
+        ballSpeed: 1.38,
+        zoneWidth: FIXED_ZONE_WIDTH,
+        uTol: 2.5,
+        uFillSpeed: 2.9,
+        potTol: 8,
+        normalTimeFrames: 330,    // 5.5s
+        challengeTimeFrames: 245  // 4.1s
+      },
+      {
+        num: 3,
+        minM: 300,
+        maxM: 450,
+        title: 'FASE 3/5: ❄️ GELEIRA ÁRTICA ★★★☆☆',
+        gateLabel: '❄️ FASE 3: GELEIRA ÁRTICA (300m)',
+        sceneryTitle: 'GELEIRA ÁRTICA',
+        scenerySub: 'Muralhas de Gelo! Atinja a sequência rápida!',
+        icon: '❄️',
+        themeColor: '#38bdf8',
+        obsType: 'ice',
+        obsName: 'MURALHA DE GELO',
+        penaltyM: 10,
+        penaltyMsg: '❄️ ESCORREGOU NO GELO! -10m',
+        ballSpeed: 1.72,
+        zoneWidth: FIXED_ZONE_WIDTH,
+        uTol: 2,
+        uFillSpeed: 2.7,
+        potTol: 7,
+        normalTimeFrames: 300,    // 5.0s
+        challengeTimeFrames: 220  // 3.7s
+      },
+      {
+        num: 4,
+        minM: 450,
+        maxM: 600,
+        title: 'FASE 4/5: ⚡ FORTALEZA CYBER-LASER ★★★★☆',
+        gateLabel: '⚡ FASE 4: FORTALEZA CYBER-LASER (450m)',
+        sceneryTitle: 'FORTALEZA CYBER-LASER',
+        scenerySub: 'Desarme os Portões de Laser c/ códigos rápidos!',
+        icon: '⚡',
+        themeColor: '#c084fc',
+        obsType: 'laser',
+        obsName: 'PORTÃO DE LASERS',
+        penaltyM: 12,
+        penaltyMsg: '⚡ CHOQUE NO LASER! -12m',
+        ballSpeed: 2.08,
+        zoneWidth: FIXED_ZONE_WIDTH,
+        uTol: 2,
+        uFillSpeed: 2.5,
+        potTol: 6,
+        normalTimeFrames: 270,    // 4.5s
+        challengeTimeFrames: 195  // 3.25s
+      },
+      {
+        num: 5,
+        minM: 600,
+        maxM: 750,
+        title: 'FASE 5/5: 🔥 CRATERA VULCÂNICA ★★★★★',
+        gateLabel: '🔥 FASE 5 FINAL: CRATERA VULCÂNICA (600m)',
+        sceneryTitle: 'CRATERA VULCÂNICA',
+        scenerySub: 'Espere o Jato de Fogo apagar para desafiar!',
+        icon: '🔥',
+        themeColor: '#ef4444',
+        obsType: 'fire',
+        obsName: 'GRELHA DE FOGO',
+        penaltyM: 20,
+        penaltyMsg: '🔥 QUEIMOU NO JATO DE FOGO! -20m',
+        ballSpeed: 2.45,
+        zoneWidth: FIXED_ZONE_WIDTH,
+        uTol: 2,
+        uFillSpeed: 2.4,
+        potTol: 5,
+        normalTimeFrames: 250,    // 4.1s
+        challengeTimeFrames: 185  // 3.1s
+      }
+    ];
+
+    // Obstáculos Inevitáveis ao longo dos 750m: o boneco trava neles e PRECISA atingir uma sequência de números aleatórios!
+    const TRACK_OBSTACLES = [
+      // Fase 1 (0 - 150m): Barricadas de Cones (2 números aleatórios seguidos p/ quebrar)
+      { m: 45, type: 'cone', req: 2 }, { m: 105, type: 'cone', req: 2 },
+      // Fase 2 (150 - 300m): Trincheiras de Lama (3 números aleatórios seguidos)
+      { m: 195, type: 'mud', req: 3 }, { m: 255, type: 'mud', req: 3 },
+      // Fase 3 (300 - 450m): Muralhas de Gelo (3 números aleatórios seguidos)
+      { m: 345, type: 'ice', req: 3 }, { m: 405, type: 'ice', req: 3 },
+      // Fase 4 (450 - 600m): Portões de Laser (4 números aleatórios seguidos)
+      { m: 495, type: 'laser', req: 4 }, { m: 555, type: 'laser', req: 4 },
+      // Fase 5 (600 - 750m): Grelhas de Jatos de Fogo (4 números aleatórios c/ fogo apagado!)
+      { m: 640, type: 'fire', req: 4 }, { m: 685, type: 'fire', req: 4 }, { m: 725, type: 'fire', req: 4 }
+    ];
+
+    // Controle de obstáculos já superados, progresso de acertos no desafio atual e ordem de chegada
+    const clearedObstacles = {
+      botao: new Set(),
+      ultrassom: new Set(),
+      pot: new Set()
+    };
+    const obsChallengeHits = { botao: 0, ultrassom: 0, pot: 0 };
+    const currentRunnerPhase = { botao: 1, ultrassom: 1, pot: 1 };
+    let finishOrder = [];
+    let lastPodiumFinisherCount = 0;
+
+    // Cronômetro de tempo limite mantido para o Potenciômetro (Botão e Ultrassom não têm tempo)
+    const qteTimer = {
+      pot: { left: 360, max: 360 }
+    };
+
+    // Estado cíclico dos Jatos de Fogo da Fase 5: 'SAFE' (apagado) -> 'WARN' (aquecendo) -> 'FIRE' (jato ativo!)
+    let fireJetState = 'SAFE';
+    let fireCycleTimer = 0;
+
+    // Sempre começa na largada (0m) - Alvos estáticos até serem atingidos e quadrado do Push Button sempre fixo!
+    const dist = { botao: 0, ultrassom: 0, pot: 0 };
+    let ballPos = 70, ballDir = 1, zoneStart = 58, zoneWidth = FIXED_ZONE_WIDTH;
+    let uTarget = 30, uHold = 0;
+    let pCur = 90, pTgt = 35, dragging = false;
+    let pReqDir = -1;       // 1 = Horário/Direita (↻), -1 = Anti-horário/Esquerda (↺)
+    let pAnchorDeg = 90;    // Ângulo de referência p/ detectar giro no sentido errado
+    let pHold = 0;          // Progresso de trava ao parar no ponto (0 a 100%)
+    let potJamTimer = 0;    // Frames de mola travada (60 = 1.0s) se girar rápido demais
+    let potCooldown = 0;
+
+    const CROWN_SVG = `
+      <svg width="34" height="24" viewBox="0 0 40 28" style="vertical-align: middle;">
+        <path d="M4 24 L4 8 L14 16 L22 6 L29 15 L36 7 L36 24 Z" fill="#facc15" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>
+        <circle cx="15" cy="20" r="1.8" fill="#111"/>
+        <circle cx="22" cy="19" r="1.8" fill="#111"/>
+        <circle cx="28" cy="20" r="1.8" fill="#111"/>
+      </svg>
+    `;
+
+    // =========================================================================
+    // 1. HUMANOIDE CARTOON: PUSH BUTTON (Robô Parrudo Blindado da Foto)
+    // =========================================================================
+    document.getElementById('svg-botao').innerHTML = `
+      <svg width="135" height="145" viewBox="0 0 180 190">
+        <!-- Sombra no chão -->
+        <ellipse cx="90" cy="176" rx="54" ry="9" fill="rgba(0,0,0,0.22)"/>
+
+        <!-- BRAÇO ESQUERDO (Aberto c/ garra de 3 dedos) -->
+        <g stroke="#111827" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <!-- Ombreira esquerda -->
+          <path d="M52 72 C34 72, 28 88, 36 98 L54 92 Z" fill="#cbd5e1"/>
+          <path d="M35 84 L49 91" stroke="#ef4444" stroke-width="4"/>
+          <!-- Braço e antebraço esquerdo -->
+          <path d="M36 92 C24 98, 18 106, 14 112 L26 122 C32 116, 40 108, 48 102 Z" fill="#64748b"/>
+          <!-- Punho vermelho esquerdo -->
+          <rect x="11" y="103" width="16" height="10" rx="3" transform="rotate(-35 19 108)" fill="#ef4444"/>
+          <!-- Garra / Mão esquerda -->
+          <path d="M12 106 C4 98, 2 90, 9 88 C13 87, 16 93, 18 98" fill="#475569"/>
+          <path d="M8 112 C1 112, 1 120, 9 121 C14 121, 18 117, 20 113" fill="#475569"/>
+          <circle cx="15" cy="106" r="6" fill="#334155"/>
+        </g>
+
+        <!-- BRAÇO DIREITO (Aberto c/ garra de 3 dedos) -->
+        <g stroke="#111827" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <!-- Ombreira direita -->
+          <path d="M128 72 C146 72, 152 88, 144 98 L126 92 Z" fill="#cbd5e1"/>
+          <path d="M145 84 L131 91" stroke="#ef4444" stroke-width="4"/>
+          <!-- Braço e antebraço direito -->
+          <path d="M144 92 C156 98, 162 106, 166 112 L154 122 C148 116, 140 108, 132 102 Z" fill="#64748b"/>
+          <!-- Punho vermelho direito -->
+          <rect x="153" y="103" width="16" height="10" rx="3" transform="rotate(35 161 108)" fill="#ef4444"/>
+          <!-- Garra / Mão direita -->
+          <path d="M168 106 C176 98, 178 90, 171 88 C167 87, 164 93, 162 98" fill="#475569"/>
+          <path d="M172 112 C179 112, 179 120, 171 121 C166 121, 162 117, 160 113" fill="#475569"/>
+          <circle cx="165" cy="106" r="6" fill="#334155"/>
+        </g>
+
+        <!-- PERNAS BLINDADAS E BOTAS -->
+        <g stroke="#111827" stroke-width="3.5" stroke-linejoin="round">
+          <!-- Perna Esquerda -->
+          <rect x="52" y="132" width="26" height="22" rx="6" fill="#475569"/>
+          <path d="M46 148 L80 148 L82 172 L42 172 C40 162, 43 153, 46 148 Z" fill="#cbd5e1"/>
+          <path d="M42 167 L82 167 L82 173 L42 173 Z" fill="#334155"/>
+          <circle cx="74" cy="160" r="3.5" fill="#ef4444"/>
+
+          <!-- Perna Direita -->
+          <rect x="102" y="132" width="26" height="22" rx="6" fill="#475569"/>
+          <path d="M100 148 L134 148 C137 153, 140 162, 138 172 L98 172 Z" fill="#cbd5e1"/>
+          <path d="M98 167 L138 167 L138 173 L98 173 Z" fill="#334155"/>
+          <circle cx="106" cy="160" r="3.5" fill="#ef4444"/>
+        </g>
+
+        <!-- TRONCO / PEITORAL ROBUSTO -->
+        <g stroke="#111827" stroke-width="3.5" stroke-linejoin="round">
+          <!-- Quadril / Cintura -->
+          <path d="M52 122 L128 122 C130 136, 114 144, 90 144 C66 144, 50 136, 52 122 Z" fill="#94a3b8"/>
+          <rect x="50" y="118" width="80" height="9" rx="4" fill="#334155"/>
+          <rect x="78" y="119" width="24" height="7" rx="2" fill="#facc15"/>
+
+          <!-- Peitoral Blindado Prateado -->
+          <path d="M46 70 L134 70 L128 120 L52 120 Z" fill="#cbd5e1"/>
+          <!-- Sombra e Placa Central do Peito -->
+          <path d="M68 120 L74 96 L106 96 L112 120 Z" fill="#475569"/>
+          <line x1="90" y1="78" x2="90" y2="96" stroke="#111827" stroke-width="3"/>
+          <!-- Gola Amarela e Vermelha -->
+          <path d="M72 70 L77 82 L103 82 L108 70 Z" fill="#facc15"/>
+          <path d="M77 70 L80 77 L100 77 L103 70 Z" fill="#ef4444"/>
+        </g>
+
+        <!-- CABEÇA: BASE CILÍNDRICA ESCURA + BOTÃO VERMELHO NO TOPO -->
+        <g stroke="#111827" stroke-width="3.5" stroke-linejoin="round">
+          <!-- Base cilíndrica cinza-escura da cabeça -->
+          <path d="M50 40 L50 68 C50 77, 130 77, 130 68 L130 40 Z" fill="#374151"/>
+          <ellipse cx="90" cy="40" rx="40" ry="11" fill="#64748b"/>
+          <ellipse cx="90" cy="40" rx="31" ry="8" fill="#1f2937"/>
+
+          <!-- Olhinhos amarelos brilhantes na base -->
+          <ellipse cx="64" cy="56" rx="4.5" ry="6.5" fill="#facc15"/>
+          <ellipse cx="116" cy="56" rx="4.5" ry="6.5" fill="#facc15"/>
+
+          <!-- Grande Push-Button Vermelho no Topo (Animado no Dash de Pistão) -->
+          <g class="piston-cap">
+            <path d="M61 20 L61 39 C61 46, 119 46, 119 39 L119 20 Z" fill="#dc2626"/>
+            <ellipse cx="90" cy="20" rx="29" ry="9.5" fill="#f87171"/>
+            <!-- Brilho no topo do botão vermelho -->
+            <path d="M70 18 C78 13, 102 13, 110 18" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="3" stroke-linecap="round"/>
+          </g>
+        </g>
+      </svg>
+    `;
+
+    // =========================================================================
+    // 2. HUMANOIDE CARTOON: SENSOR HC-SR04 (Robô de Circuito da Foto)
+    // =========================================================================
+    document.getElementById('svg-ultrassom').innerHTML = `
+      <svg width="145" height="148" viewBox="0 0 190 190">
+        <!-- Sombra no chão -->
+        <ellipse cx="92" cy="178" rx="48" ry="8" fill="rgba(0,0,0,0.22)"/>
+
+        <!-- PERNAS FINAS ROBÓTICAS + TÊNIS METÁLICOS -->
+        <g stroke="#111827" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+          <!-- Perna Esquerda -->
+          <line x1="78" y1="122" x2="70" y2="168" stroke="#0f172a" stroke-width="7"/>
+          <line x1="78" y1="122" x2="70" y2="168" stroke="#1e3a8a" stroke-width="3"/>
+          <circle cx="74" cy="145" r="5.5" fill="#64748b"/>
+          <path d="M74 166 L52 174 C50 177, 56 179, 76 176 L76 166 Z" fill="#cbd5e1"/>
+
+          <!-- Perna Direita -->
+          <line x1="104" y1="122" x2="112" y2="168" stroke="#0f172a" stroke-width="7"/>
+          <line x1="104" y1="122" x2="112" y2="168" stroke="#1e3a8a" stroke-width="3"/>
+          <circle cx="108" cy="145" r="5.5" fill="#64748b"/>
+          <path d="M108 166 L130 174 C132 177, 126 179, 106 176 L106 166 Z" fill="#cbd5e1"/>
+        </g>
+
+        <!-- BRAÇO ESQUERDO (Tubo flexível p/ baixo) -->
+        <g stroke="#111827" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M68 78 C46 84, 38 104, 42 124" fill="none" stroke="#111827" stroke-width="9"/>
+          <path d="M68 78 C46 84, 38 104, 42 124" fill="none" stroke="#1e3a8a" stroke-width="4.5" stroke-dasharray="4 4"/>
+          <rect x="36" y="121" width="12" height="5" rx="2" fill="#facc15"/>
+          <!-- Mão esquerda -->
+          <path d="M38 126 C32 134, 34 142, 40 142" fill="none" stroke="#334155" stroke-width="4"/>
+          <path d="M46 126 C52 133, 52 140, 46 141" fill="none" stroke="#334155" stroke-width="4"/>
+        </g>
+
+        <!-- BRAÇO DIREITO (Levantado acenando igual à foto!) -->
+        <g stroke="#111827" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M114 78 C134 92, 148 88, 160 68" fill="none" stroke="#111827" stroke-width="9"/>
+          <path d="M114 78 C134 92, 148 88, 160 68" fill="none" stroke="#1e3a8a" stroke-width="4.5" stroke-dasharray="4 4"/>
+          <!-- Mão direita acenando -->
+          <g transform="translate(154, 48) rotate(20)">
+            <rect x="0" y="10" width="14" height="12" rx="4" fill="#334155"/>
+            <rect x="1" y="19" width="12" height="4" rx="1.5" fill="#facc15"/>
+            <!-- 4 Dedinhos abertos -->
+            <rect x="-4" y="4" width="4.5" height="9" rx="2" transform="rotate(-25 -2 8)" fill="#94a3b8"/>
+            <rect x="2" y="-1" width="4.5" height="11" rx="2" fill="#94a3b8"/>
+            <rect x="8" y="0" width="4.5" height="11" rx="2" transform="rotate(12 10 5)" fill="#94a3b8"/>
+            <rect x="13" y="4" width="4.5" height="10" rx="2" transform="rotate(30 15 9)" fill="#94a3b8"/>
+          </g>
+        </g>
+
+        <!-- TRONCO ESGUIO COM TRILHAS DE CIRCUITO (PCB) -->
+        <g stroke="#111827" stroke-width="3.2" stroke-linejoin="round">
+          <path d="M70 72 C64 72, 66 124, 76 126 L106 126 C116 124, 118 72, 112 72 Z" fill="#0f172a"/>
+          <!-- Detalhes amarelos nos ombros e quadril -->
+          <path d="M70 72 C74 79, 74 85, 68 89" fill="none" stroke="#facc15" stroke-width="4"/>
+          <path d="M112 72 C108 79, 108 85, 114 89" fill="none" stroke="#facc15" stroke-width="4"/>
+          <path d="M73 115 C80 117, 82 121, 80 126" fill="none" stroke="#facc15" stroke-width="3.5"/>
+          <path d="M109 115 C102 117, 100 121, 102 126" fill="none" stroke="#facc15" stroke-width="3.5"/>
+          <!-- Trilhas Ciano de Placa de Circuito no Peito -->
+          <g stroke="#06b6d4" stroke-width="1.8" fill="none">
+            <path d="M82 76 L82 94 L92 102 L92 120"/>
+            <path d="M98 78 L98 90 L86 98 L86 116"/>
+            <path d="M74 96 L82 96"/>
+            <path d="M98 104 L108 104"/>
+            <circle cx="82" cy="94" r="2" fill="#38bdf8"/>
+            <circle cx="98" cy="90" r="2" fill="#38bdf8"/>
+            <circle cx="92" cy="102" r="2" fill="#38bdf8"/>
+            <circle cx="86" cy="116" r="2" fill="#38bdf8"/>
+          </g>
+        </g>
+
+        <!-- PESCOÇO + 4 PINOS DOURADOS DO SENSOR -->
+        <g stroke="#111827" stroke-width="2.5">
+          <rect x="78" y="54" width="4.5" height="12" rx="1.5" fill="#facc15"/>
+          <rect x="84" y="54" width="4.5" height="12" rx="1.5" fill="#facc15"/>
+          <rect x="97" y="54" width="4.5" height="12" rx="1.5" fill="#facc15"/>
+          <rect x="103" y="54" width="4.5" height="12" rx="1.5" fill="#facc15"/>
+          <rect x="88" y="54" width="8" height="18" rx="2" fill="#334155" stroke-width="3"/>
+          <path d="M84 72 C88 77, 96 77, 100 72" fill="none" stroke="#facc15" stroke-width="3.5"/>
+        </g>
+
+        <!-- CABEÇA: PLACA AZUL DO SENSOR ULTRASSÔNICO HC-SR04 + ONDAS DOS DOIS LADOS -->
+        <g transform="rotate(-4 92 34)" stroke="#111827" stroke-width="3.2" stroke-linejoin="round">
+          <!-- Ondas Sonoras Esquerda e Direita (Brilham no Dash Sônico) -->
+          <g class="sonic-head-waves">
+            <path d="M32 24 A16 16 0 0 0 32 46" fill="none" stroke="#111827" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M23 18 A24 24 0 0 0 23 52" fill="none" stroke="#111827" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M14 12 A32 32 0 0 0 14 58" fill="none" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+
+            <path d="M152 24 A16 16 0 0 1 152 46" fill="none" stroke="#111827" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M161 18 A24 24 0 0 1 161 52" fill="none" stroke="#111827" stroke-width="3.2" stroke-linecap="round"/>
+            <path d="M170 12 A32 32 0 0 1 170 58" fill="none" stroke="#111827" stroke-width="2.8" stroke-linecap="round"/>
+          </g>
+
+          <!-- Cúpulas amarelas laterais -->
+          <path d="M44 28 C37 28, 37 42, 44 42 Z" fill="#facc15"/>
+          <path d="M140 28 C147 28, 147 42, 140 42 Z" fill="#facc15"/>
+
+          <!-- Placa Azul Principal HC-SR04 -->
+          <rect x="44" y="10" width="96" height="46" rx="8" fill="#1d4ed8"/>
+          <!-- Cristal Prateado no topo -->
+          <rect x="82" y="13" width="20" height="7" rx="3" fill="#cbd5e1" stroke-width="2.5"/>
+          <!-- Furinhos nos 4 cantos da placa -->
+          <circle cx="50" cy="16" r="2" fill="#0f172a" stroke="none"/>
+          <circle cx="134" cy="16" r="2" fill="#0f172a" stroke="none"/>
+          <circle cx="50" cy="50" r="2" fill="#0f172a" stroke="none"/>
+          <circle cx="134" cy="50" r="2" fill="#0f172a" stroke="none"/>
+
+          <!-- Olho Metálico Esquerdo (Transmissor T) -->
+          <circle cx="69" cy="34" r="16" fill="#e2e8f0"/>
+          <circle cx="69" cy="34" r="11" fill="#64748b" stroke-width="2.5"/>
+          <circle cx="69" cy="34" r="6" fill="#1e293b"/>
+          <circle cx="65" cy="30" r="2.2" fill="#fff" stroke="none"/>
+
+          <!-- Olho Metálico Direito (Receptor R) -->
+          <circle cx="115" cy="34" r="16" fill="#e2e8f0"/>
+          <circle cx="115" cy="34" r="11" fill="#64748b" stroke-width="2.5"/>
+          <circle cx="115" cy="34" r="6" fill="#1e293b"/>
+          <circle cx="111" cy="30" r="2.2" fill="#fff" stroke="none"/>
+        </g>
+      </svg>
+    `;
+
+    // =========================================================================
+    // 3. HUMANOIDE CARTOON: KNOB 1/2 VOLTA (Robô Cofre c/ Colete Roxo da Foto)
+    // =========================================================================
+    document.getElementById('svg-pot').innerHTML = `
+      <svg width="140" height="148" viewBox="0 0 185 190">
+        <!-- Sombra no chão -->
+        <ellipse cx="94" cy="178" rx="50" ry="8" fill="rgba(0,0,0,0.22)"/>
+
+        <!-- PERNAS ROBÓTICAS E BOTAS DE AÇO -->
+        <g stroke="#111827" stroke-width="3.2" stroke-linejoin="round">
+          <!-- Quadril metálico -->
+          <path d="M68 122 L120 122 L114 136 L74 136 Z" fill="#94a3b8"/>
+          <!-- Perna Esquerda -->
+          <rect x="70" y="134" width="16" height="22" rx="3" fill="#94a3b8"/>
+          <rect x="68" y="142" width="20" height="9" rx="3" fill="#475569"/>
+          <path d="M64 156 L88 156 L90 174 L56 174 C56 164, 60 158, 64 156 Z" fill="#64748b"/>
+          <!-- Perna Direita -->
+          <rect x="102" y="134" width="16" height="22" rx="3" fill="#94a3b8"/>
+          <rect x="100" y="142" width="20" height="9" rx="3" fill="#475569"/>
+          <path d="M100 156 L124 156 C128 158, 132 164, 132 174 L98 174 Z" fill="#64748b"/>
+        </g>
+
+        <!-- BRAÇO ESQUERDO (Apontando igual à foto!) -->
+        <g stroke="#111827" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M64 84 L42 102 L26 92" fill="none" stroke="#111827" stroke-width="12"/>
+          <path d="M64 84 L42 102 L26 92" fill="none" stroke="#94a3b8" stroke-width="6.5"/>
+          <circle cx="42" cy="102" r="5.5" fill="#64748b"/>
+          <!-- Punho dourado e mão apontando -->
+          <rect x="22" y="86" width="10" height="12" rx="2" transform="rotate(-30 27 92)" fill="#facc15"/>
+          <path d="M22 88 L8 78 C5 76, 3 80, 7 84 L18 93 Z" fill="#94a3b8"/>
+          <circle cx="18" cy="92" r="6" fill="#64748b"/>
+        </g>
+
+        <!-- BRAÇO DIREITO (Mão na cintura igual à foto!) -->
+        <g stroke="#111827" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M124 84 L146 102 L130 118" fill="none" stroke="#111827" stroke-width="12"/>
+          <path d="M124 84 L146 102 L130 118" fill="none" stroke="#94a3b8" stroke-width="6.5"/>
+          <circle cx="146" cy="102" r="5.5" fill="#64748b"/>
+          <rect x="126" y="108" width="12" height="8" rx="2" transform="rotate(40 132 112)" fill="#facc15"/>
+          <circle cx="124" cy="120" r="7" fill="#475569"/>
+        </g>
+
+        <!-- TRONCO: COLETE ROXO E AZUL + ENGRENAGENS NO PEITO -->
+        <g stroke="#111827" stroke-width="3.2" stroke-linejoin="round">
+          <!-- Fundo metálico do peito com engrenagens -->
+          <rect x="68" y="78" width="52" height="44" rx="4" fill="#64748b"/>
+          <circle cx="90" cy="96" r="7" fill="#475569" stroke-dasharray="3 2"/>
+          <circle cx="94" cy="110" r="6" fill="#475569" stroke-dasharray="3 2"/>
+
+          <!-- Colete Roxo com Gola Azul -->
+          <path d="M62 78 L82 78 L82 122 L64 122 Z" fill="#7e22ce"/>
+          <path d="M106 78 L126 78 L124 122 L106 122 Z" fill="#7e22ce"/>
+          <!-- Lapelas Azuis -->
+          <path d="M62 78 L78 78 L75 102 L63 98 Z" fill="#2563eb"/>
+          <path d="M110 78 L126 78 L125 98 L113 102 Z" fill="#2563eb"/>
+        </g>
+
+        <!-- CABEÇA: CAIXA DE COFRINHO METÁLICO 3D COM DIAL DE MEIA-VOLTA ROXO/AMARELO -->
+        <g stroke="#111827" stroke-width="3.5" stroke-linejoin="round">
+          <!-- Face Lateral Direita 3D do Cofre -->
+          <polygon points="134,12 152,20 150,76 134,76" fill="#475569"/>
+          <!-- Face Frontal do Cofre -->
+          <rect x="46" y="12" width="88" height="64" rx="6" fill="#64748b"/>
+          <!-- Porta Interna do Cofre -->
+          <rect x="55" y="20" width="70" height="48" rx="4" fill="#475569" stroke-width="2.5"/>
+          <!-- Dobradiças à esquerda -->
+          <rect x="52" y="27" width="6" height="10" rx="1.5" fill="#94a3b8" stroke-width="2"/>
+          <rect x="52" y="49" width="6" height="10" rx="1.5" fill="#94a3b8" stroke-width="2"/>
+
+          <!-- Luzinhas Ciano Inferiores -->
+          <circle cx="67" cy="62" r="4.5" fill="#67e8f9" stroke-width="2.5"/>
+          <circle cx="113" cy="62" r="4.5" fill="#67e8f9" stroke-width="2.5"/>
+
+          <!-- MOSTRADOR CENTRAL DE MEIA-VOLTA (Metade Roxa / Metade Amarela + Seta) -->
+          <circle cx="90" cy="42" r="21" fill="#eab308" stroke-width="3"/>
+          <!-- Metade esquerda Roxa -->
+          <path d="M90 24 A18 18 0 0 0 90 60 Z" fill="#9333ea" stroke-width="2"/>
+          <!-- Metade direita Amarela -->
+          <path d="M90 24 A18 18 0 0 1 90 60 Z" fill="#facc15" stroke-width="2"/>
+          <!-- Ponteiro Amarelo apontando na diagonal (Gira no Dash de Torque) -->
+          <g class="pot-head-needle">
+            <line x1="90" y1="54" x2="101" y2="34" stroke="#111827" stroke-width="5" stroke-linecap="round"/>
+            <line x1="90" y1="54" x2="101" y2="34" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="90" cy="54" r="4" fill="#facc15" stroke-width="2.5"/>
+          </g>
+        </g>
+      </svg>
+    `;
+
+    function flashQte(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('qte-flash');
+      void el.offsetWidth;
+      el.classList.add('qte-flash');
+    }
+
+    // =========================================================================
+    // DISPARADOR DAS ANIMAÇÕES DE DASH ESPECÍFICAS DE CADA BONECO
+    // =========================================================================
+    function triggerDashAnimation(playerKey) {
+      const runnerWrap = document.getElementById(`r-${playerKey}`);
+      const figEl = document.getElementById(`svg-${playerKey}`);
+      const colEl = runnerWrap ? runnerWrap.closest('.column-screen') : null;
+      if (!runnerWrap || !figEl) return;
+
+      // Remove camada anterior de VFX se houver
+      const oldVfx = runnerWrap.querySelector('.dash-vfx-layer');
+      if (oldVfx) oldVfx.remove();
+
+      const vfx = document.createElement('div');
+      vfx.className = 'dash-vfx-layer';
+
+      if (playerKey === 'botao') {
+        // 1. DASH DO BOTÃO (+15m): Compacta e ejeta como um pistão com fumaça e impacto no chão
+        figEl.classList.remove('dash-piston');
+        void figEl.offsetWidth;
+        figEl.classList.add('dash-piston');
+
+        if (colEl) {
+          colEl.classList.remove('shake-impact');
+          void colEl.offsetWidth;
+          colEl.classList.add('shake-impact');
+        }
+
+        // Onda de impacto no chão + linhas de pressão hidráulica + nuvens de fumaça
+        let smokeHTML = `
+          <div class="dash-boost-label" style="background:#80e545; color:#000;">💥 +15m PISTON DASH!</div>
+          <div class="piston-speed-lines"></div>
+          <div class="impact-crater-ring"></div>
+        `;
+        const puffs = [
+          [-75, -10], [-52, 18], [-25, 26], [25, 26], [52, 18], [75, -10], [-40, -25], [40, -25]
+        ];
+        puffs.forEach(([tx, ty]) => {
+          smokeHTML += `<div class="smoke-puff" style="--tx:${tx}px; --ty:${ty}px;"></div>`;
+        });
+        vfx.innerHTML = smokeHTML;
+
+      } else if (playerKey === 'ultrassom') {
+        // 2. DASH DO ULTRASSOM (+20m): Projeta-se aerodinamicamente surfando em ondas sônicas rápidas
+        figEl.classList.remove('dash-sonic-surf');
+        void figEl.offsetWidth;
+        figEl.classList.add('dash-sonic-surf');
+
+        vfx.innerHTML = `
+          <div class="dash-boost-label" style="background:#ff55b8; color:#000;">🌊 +20m SONIC SURF!</div>
+          <svg class="sonic-surfboard" viewBox="0 0 200 110">
+            <!-- Prancha de ondas sônicas concêntricas sob os pés -->
+            <path d="M20 75 Q100 35 180 75" fill="none" stroke="#00f5d4" stroke-width="7" stroke-linecap="round"/>
+            <path d="M35 90 Q100 55 165 90" fill="none" stroke="#ff55b8" stroke-width="6" stroke-linecap="round"/>
+            <path d="M55 103 Q100 76 145 103" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+            <!-- Linhas aerodinâmicas de vento -->
+            <line x1="30" y1="10" x2="10" y2="65" stroke="#00f5d4" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="10 6"/>
+            <line x1="170" y1="10" x2="190" y2="65" stroke="#00f5d4" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="10 6"/>
+          </svg>
+        `;
+
+      } else if (playerKey === 'pot') {
+        // 3. DASH DO POTENCIÔMETRO (+15m): Giro rápido por torque da mola interna + engrenagens e faíscas
+        figEl.classList.remove('dash-torque-spin');
+        void figEl.offsetWidth;
+        figEl.classList.add('dash-torque-spin');
+
+        const gearSVG = `
+          <svg viewBox="0 0 40 40" width="100%" height="100%">
+            <circle cx="20" cy="20" r="13" fill="#94a3b8" stroke="#111" stroke-width="3" stroke-dasharray="5 3"/>
+            <circle cx="20" cy="20" r="6" fill="#facc15" stroke="#111" stroke-width="2.5"/>
+          </svg>
+        `;
+
+        let torqueHTML = `
+          <div class="dash-boost-label" style="background:#05c3ea; color:#000;">⚙️ +15m TORQUE SPIN!</div>
+        `;
+
+        // 4 Engrenagens saltando com o giro
+        const gears = [
+          [-68, -45, '240deg'], [68, -40, '-260deg'], [-62, 36, '-200deg'], [64, 40, '220deg']
+        ];
+        gears.forEach(([gx, gy, grot]) => {
+          torqueHTML += `<div class="flying-gear" style="--gx:${gx}px; --gy:${gy}px; --grot:${grot};">${gearSVG}</div>`;
+        });
+
+        // 10 Faíscas de atrito metálico/mola
+        for (let i = 0; i < 10; i++) {
+          const ang = i * 36;
+          torqueHTML += `<div class="torque-spark" style="--sang:${ang}deg;"></div>`;
+        }
+        vfx.innerHTML = torqueHTML;
+      }
+
+      runnerWrap.appendChild(vfx);
+      setTimeout(() => {
+        figEl.classList.remove('dash-piston', 'dash-sonic-surf', 'dash-torque-spin');
+        if (vfx.parentNode) vfx.remove();
+      }, 880);
+    }
+
+    // Retorna o objeto da Fase (1 a 5) baseado na distância atual do jogador
+    function getPlayerPhase(meters) {
+      const idx = Math.min(4, Math.floor(Math.max(0, meters) / PHASE_LENGTH_M));
+      return PHASES[idx];
+    }
+
+    // Verifica se o corredor está exatamente parado/bloqueado diante de um obstáculo não superado
+    function getBlockingObstacle(playerKey) {
+      const curM = dist[playerKey];
+      return TRACK_OBSTACLES.find(o => o.m === curM && !clearedObstacles[playerKey].has(o.m)) || null;
+    }
+
+    // Verifica se há algum obstáculo não superado no caminho entre fromM e toM (impede pular sem desafiar!)
+    function getFirstObstacleInPath(playerKey, fromM, toM) {
+      return TRACK_OBSTACLES.find(o => o.m >= fromM && o.m <= toM && !clearedObstacles[playerKey].has(o.m)) || null;
+    }
+
+    // Sorteia um NOVO número/posição aleatória bem diferente do anterior para o sensor indicado
+    function pickNewRandomTarget(playerKey) {
+      if (playerKey === 'botao') {
+        // O tamanho do quadrado verde do Push Button permanece SEMPRE FIXO (não muda de tamanho!)
+        zoneWidth = FIXED_ZONE_WIDTH;
+        let nextZone = zoneStart;
+        for (let tries = 0; tries < 10; tries++) {
+          nextZone = Math.floor(10 + Math.random() * (82 - zoneWidth));
+          if (Math.abs(nextZone - zoneStart) >= 16) break;
+        }
+        zoneStart = nextZone;
+        document.getElementById('zone').style.left = zoneStart + '%';
+        document.getElementById('zone').style.width = zoneWidth + '%';
+
+      } else if (playerKey === 'ultrassom') {
+        let nextU = uTarget;
+        for (let tries = 0; tries < 12; tries++) {
+          nextU = Math.floor(5 + Math.random() * 42);
+          if (Math.abs(nextU - uTarget) >= 10) break;
+        }
+        uTarget = nextU;
+        const uEl = document.getElementById('u-tgt');
+        if (uEl) {
+          uEl.textContent = uTarget + 'cm';
+          uEl.classList.remove('jumped');
+          void uEl.offsetWidth;
+          uEl.classList.add('jumped');
+        }
+        const uVisTgt = document.getElementById('u-visual-tgt');
+        if (uVisTgt) {
+          uVisTgt.style.left = (((uTarget - 2) / 48) * 88 + 6) + '%';
+        }
+
+      } else if (playerKey === 'pot') {
+        let nextP = pTgt;
+        for (let tries = 0; tries < 18; tries++) {
+          nextP = Math.floor(14 + Math.random() * 152);
+          if (Math.abs(nextP - pCur) >= 34 && Math.abs(nextP - pTgt) >= 24) break;
+        }
+        pTgt = nextP;
+        pReqDir = pTgt > pCur ? 1 : -1;
+        pAnchorDeg = pCur;
+        pHold = 0;
+        document.getElementById('pot-tgt').style.transform = `rotate(${pTgt - 180}deg)`;
+        const pEl = document.getElementById('p-tgt');
+        if (pEl) {
+          pEl.textContent = pTgt + '°';
+          pEl.classList.remove('jumped');
+          void pEl.offsetWidth;
+          pEl.classList.add('jumped');
+        }
+        refreshPotDirectionBadge();
+      }
+    }
+
+    // Atualiza o badge de Sentido Obrigatório (Horário ↻ / Anti-horário ↺) ou Mola Travada no Cofre
+    function refreshPotDirectionBadge() {
+      const badgeEl = document.getElementById('pot-dir-badge');
+      const dialEl = document.getElementById('pot-dial');
+      if (!badgeEl || !dialEl) return;
+
+      if (potJamTimer > 0) {
+        const jamSecs = (potJamTimer / 60).toFixed(1);
+        badgeEl.classList.add('dir-jammed');
+        badgeEl.textContent = `⚙️ MOLA TRAVADA! GIRE DEVAGAR (${jamSecs}s)`;
+        dialEl.classList.add('jammed');
+        dialEl.classList.remove('in-zone');
+        return;
+      }
+
+      badgeEl.classList.remove('dir-jammed');
+      dialEl.classList.remove('jammed');
+      if (pReqDir === 1) {
+        badgeEl.textContent = `↻ GIRE P/ DIREITA ATÉ ${pTgt}°`;
+      } else {
+        badgeEl.textContent = `↺ GIRE P/ ESQUERDA ATÉ ${pTgt}°`;
+      }
+    }
+
+    // Reinicia o cronômetro de tempo limite apenas para o Potenciômetro (Push Button e Ultrassom não têm tempo!)
+    function resetPlayerTimer(playerKey) {
+      if (!qteTimer[playerKey]) return;
+      const ph = getPlayerPhase(dist[playerKey]);
+      const blockingObs = getBlockingObstacle(playerKey);
+      const maxFrames = blockingObs ? ph.challengeTimeFrames : ph.normalTimeFrames;
+      qteTimer[playerKey].max = maxFrames;
+      qteTimer[playerKey].left = maxFrames;
+    }
+
+    // Dispara a animação cinematográfica de mudança de Fase + troca de Cenário na raia do jogador
+    function triggerPhaseTransition(playerKey, phaseObj) {
+      const colId = playerKey === 'pot' ? 'col-pot' : `col-${playerKey}`;
+      const colEl = document.getElementById(colId);
+      if (!colEl) return;
+
+      const oldOverlay = colEl.querySelector('.phase-transition-overlay');
+      if (oldOverlay) oldOverlay.remove();
+
+      const overlay = document.createElement('div');
+      overlay.className = 'phase-transition-overlay';
+      overlay.style.setProperty('--ph-color', phaseObj.themeColor);
+      overlay.innerHTML = `
+        <div class="phase-transition-card" style="--ph-color: ${phaseObj.themeColor};">
+          <div class="phase-transition-icon">${phaseObj.icon}</div>
+          <div class="phase-transition-kicker">✨ NOVO CENÁRIO — FASE ${phaseObj.num} DE 5 ✨</div>
+          <div class="phase-transition-title">${phaseObj.sceneryTitle}</div>
+          <div class="phase-transition-sub">${phaseObj.scenerySub}</div>
+        </div>
+      `;
+      colEl.appendChild(overlay);
+
+      setTimeout(() => {
+        if (overlay.parentNode) overlay.remove();
+      }, 1780);
+    }
+
+    // Dispara penalidade quando o jogador erra, estoura o tempo ou avança no Jato de Fogo ativo
+    function triggerHazardPenalty(playerKey, customMsg, penaltyMeters, minFloorM = 0) {
+      obsChallengeHits[playerKey] = 0;
+      dist[playerKey] = Math.max(minFloorM, dist[playerKey] - penaltyMeters);
+      resetPlayerTimer(playerKey);
+
+      const runnerWrap = document.getElementById(`r-${playerKey}`);
+      const figEl = document.getElementById(`svg-${playerKey}`);
+      const colEl = runnerWrap ? runnerWrap.closest('.column-screen') : null;
+      if (!runnerWrap || !figEl) return;
+
+      figEl.classList.remove('hit-hazard');
+      void figEl.offsetWidth;
+      figEl.classList.add('hit-hazard');
+
+      if (colEl) {
+        colEl.classList.remove('shake-impact');
+        void colEl.offsetWidth;
+        colEl.classList.add('shake-impact');
+      }
+
+      const oldVfx = runnerWrap.querySelector('.dash-vfx-layer');
+      if (oldVfx) oldVfx.remove();
+
+      const vfx = document.createElement('div');
+      vfx.className = 'dash-vfx-layer';
+
+      let smokeHTML = `<div class="hazard-penalty-label">${customMsg}</div>`;
+      const puffs = [[-45, -10], [45, -10], [-25, 20], [25, 20]];
+      puffs.forEach(([tx, ty]) => {
+        smokeHTML += `<div class="smoke-puff" style="--tx:${tx}px; --ty:${ty}px; background: radial-gradient(circle, #f97316 20%, #1e293b 85%);"></div>`;
+      });
+      vfx.innerHTML = smokeHTML;
+      runnerWrap.appendChild(vfx);
+
+      setTimeout(() => {
+        figEl.classList.remove('hit-hazard');
+        if (vfx.parentNode) vfx.remove();
+      }, 850);
+
+      updatePositions();
+    }
+
+    // Gera o HTML visual da barreira de obstáculo (de ponta a ponta na pista)
+    function buildObstacleHTML(obs, isLockedHere, isCleared, curHits) {
+      const lockBadge = isCleared
+        ? `<div class="barrier-lock-tag">✅ OBSTÁCULO SUPERADO (${obs.m}m)</div>`
+        : (isLockedHere
+            ? `<div class="barrier-lock-tag">⚔️ DESAFIO (${curHits}/${obs.req} ALVOS) — ACERTE RÁPIDO!</div>`
+            : `<div class="barrier-lock-tag">🔒 BARREIRA (${obs.m}m) — ${obs.req} ALVOS</div>`);
+
+      if (obs.type === 'cone') {
+        const coneSVG = `
+          <svg class="cone-svg" width="20" height="22" viewBox="0 0 28 30">
+            <polygon points="14,2 25,26 3,26" fill="#f97316" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/>
+            <polygon points="9,13 19,13 21,18 7,18" fill="#fff"/>
+            <rect x="2" y="25" width="24" height="4" rx="1.5" fill="#111"/>
+          </svg>
+        `;
+        return `
+          ${lockBadge}
+          <div class="obs-cone-barricade">
+            ${coneSVG}
+            <span class="obs-badge" style="background:#facc15; color:#111;">🚧 BARRICADA DE OBRAS</span>
+            ${coneSVG}
+          </div>
+        `;
+      }
+      if (obs.type === 'mud') {
+        return `
+          ${lockBadge}
+          <div class="obs-mud-trench">🟤 TRINCHEIRA DE LAMA PROFUNDA 🟤</div>
+        `;
+      }
+      if (obs.type === 'ice') {
+        return `
+          ${lockBadge}
+          <div class="obs-ice-wall">❄️ MURALHA DE GELO ÁRTICO ❄️</div>
+        `;
+      }
+      if (obs.type === 'laser') {
+        return `
+          ${lockBadge}
+          <div class="obs-laser-beam">
+            <div class="laser-node"></div>
+            <div class="laser-ray"></div>
+            <span class="obs-badge" style="background:#7e22ce; color:#fff; margin:0 6px;">⚡ PORTÃO LASER</span>
+            <div class="laser-ray"></div>
+            <div class="laser-node"></div>
+          </div>
+        `;
+      }
+      if (obs.type === 'fire') {
+        const jetClass = fireJetState === 'FIRE' ? 'jet-active' : (fireJetState === 'WARN' ? 'jet-warn' : '');
+        const label = fireJetState === 'FIRE'
+          ? '🔥 JATO DE FOGO! ESPERE! 🔥'
+          : (fireJetState === 'WARN' ? '⚠️ AQUECENDO... ESPERE!' : '🟢 JATO APAGADO — DESAFIE!');
+        return `
+          ${lockBadge}
+          <div class="obs-fire-jet-row ${jetClass}" data-fire-jet="1">
+            <div class="fire-nozzle"></div>
+            <div class="fire-stream">${label}</div>
+            <div class="fire-nozzle"></div>
+          </div>
+        `;
+      }
+      return '';
+    }
+
+    // Objetos de Ambientação nas laterais da pista ao longo dos 750m
+    const SCENERY_PROPS = [
+      // Fase 1 (0 - 150m): Prédios, Máquinas de Obra e Carros
+      { m: 12, side: 'left', type: 'building' },
+      { m: 24, side: 'right', type: 'car' },
+      { m: 36, side: 'left', type: 'excavator' },
+      { m: 62, side: 'right', type: 'building' },
+      { m: 78, side: 'left', type: 'car' },
+      { m: 92, side: 'right', type: 'excavator' },
+      { m: 125, side: 'left', type: 'building' },
+      { m: 138, side: 'right', type: 'car' },
+
+      // Fase 2 (150 - 300m): Bolas de Lama Gigantes e Máquinas Atoladas
+      { m: 162, side: 'left', type: 'mudball' },
+      { m: 176, side: 'right', type: 'mud_machine' },
+      { m: 212, side: 'left', type: 'mud_machine' },
+      { m: 228, side: 'right', type: 'mudball' },
+      { m: 242, side: 'left', type: 'mudball' },
+      { m: 272, side: 'right', type: 'mud_machine' },
+      { m: 288, side: 'left', type: 'mudball' },
+
+      // Fase 3 (300 - 450m): Bolas de Neve, Bonecos de Neve e Máquinas Limpa-Neve
+      { m: 315, side: 'left', type: 'snowball' },
+      { m: 330, side: 'right', type: 'snowman' },
+      { m: 362, side: 'left', type: 'snow_machine' },
+      { m: 378, side: 'right', type: 'snowball' },
+      { m: 392, side: 'left', type: 'snowman' },
+      { m: 422, side: 'right', type: 'snow_machine' },
+      { m: 438, side: 'left', type: 'snowball' },
+
+      // Fase 4 (450 - 600m): Naves Espaciais, OVNIs e Prédios Cyberpunk
+      { m: 465, side: 'left', type: 'ufo' },
+      { m: 480, side: 'right', type: 'cyber_building' },
+      { m: 512, side: 'left', type: 'spaceship' },
+      { m: 528, side: 'right', type: 'ufo' },
+      { m: 542, side: 'left', type: 'cyber_building' },
+      { m: 572, side: 'right', type: 'spaceship' },
+      { m: 588, side: 'left', type: 'ufo' },
+
+      // Fase 5 (600 - 750m): Vulcões em Erupção e Crateras de Lava
+      { m: 615, side: 'left', type: 'volcano' },
+      { m: 628, side: 'right', type: 'volcano' },
+      { m: 658, side: 'left', type: 'volcano' },
+      { m: 672, side: 'right', type: 'volcano' },
+      { m: 702, side: 'left', type: 'volcano' },
+      { m: 715, side: 'right', type: 'volcano' },
+      { m: 738, side: 'left', type: 'volcano' }
+    ];
+
+    const lastAmbientPhase = { botao: 0, ultrassom: 0, pot: 0 };
+
+    // Gera os SVGs detalhados de Prédios, Máquinas, Carros, Bolas de Lama, Neve, Naves e Vulcões
+    function buildSceneryPropSVG(type) {
+      switch (type) {
+        case 'building':
+          return `
+            <svg width="46" height="58" viewBox="0 0 50 64">
+              <rect x="6" y="10" width="38" height="52" rx="3" fill="#334155" stroke="#111" stroke-width="2.5"/>
+              <rect x="14" y="3" width="22" height="8" fill="#475569" stroke="#111" stroke-width="2"/>
+              <line x1="25" y1="0" x2="25" y2="4" stroke="#ef4444" stroke-width="2.5"/>
+              <!-- Janelas acesas -->
+              <rect x="12" y="16" width="7" height="7" fill="#facc15"/><rect x="22" y="16" width="7" height="7" fill="#38bdf8"/><rect x="32" y="16" width="7" height="7" fill="#facc15"/>
+              <rect x="12" y="28" width="7" height="7" fill="#facc15"/><rect x="22" y="28" width="7" height="7" fill="#1e293b"/><rect x="32" y="28" width="7" height="7" fill="#facc15"/>
+              <rect x="12" y="40" width="7" height="7" fill="#38bdf8"/><rect x="22" y="40" width="7" height="7" fill="#facc15"/><rect x="32" y="40" width="7" height="7" fill="#facc15"/>
+            </svg>
+          `;
+        case 'excavator':
+          return `
+            <div class="prop-machine-rumble">
+              <svg width="54" height="46" viewBox="0 0 64 54">
+                <!-- Esteira da Máquina Escavadeira -->
+                <rect x="8" y="38" width="38" height="12" rx="6" fill="#1e293b" stroke="#111" stroke-width="2.5"/>
+                <circle cx="16" cy="44" r="3.5" fill="#94a3b8"/><circle cx="27" cy="44" r="3.5" fill="#94a3b8"/><circle cx="38" cy="44" r="3.5" fill="#94a3b8"/>
+                <!-- Corpo amarelo da Máquina -->
+                <rect x="10" y="20" width="32" height="18" rx="4" fill="#facc15" stroke="#111" stroke-width="2.5"/>
+                <rect x="24" y="23" width="14" height="10" rx="2" fill="#38bdf8" stroke="#111" stroke-width="2"/>
+                <!-- Braço hidráulico e pá -->
+                <path d="M40 26 L54 12 L60 24" fill="none" stroke="#f97316" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M54 24 L62 24 L59 34 L50 31 Z" fill="#475569" stroke="#111" stroke-width="2"/>
+              </svg>
+            </div>
+          `;
+        case 'car':
+          return `
+            <svg width="50" height="32" viewBox="0 0 60 38">
+              <!-- Carro Esportivo / Táxi Urbano -->
+              <path d="M6 22 L14 10 L42 10 L52 22 L56 24 L56 32 L4 32 L4 22 Z" fill="#ef4444" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/>
+              <path d="M16 12 L28 12 L28 21 L12 21 Z" fill="#bae6fd" stroke="#111" stroke-width="1.8"/>
+              <path d="M31 12 L40 12 L46 21 L31 21 Z" fill="#bae6fd" stroke="#111" stroke-width="1.8"/>
+              <!-- Faróis e Rodas -->
+              <rect x="52" y="23" width="5" height="4" rx="1" fill="#facc15"/>
+              <circle cx="16" cy="32" r="6" fill="#1e293b" stroke="#111" stroke-width="2"/><circle cx="16" cy="32" r="2.5" fill="#cbd5e1"/>
+              <circle cx="44" cy="32" r="6" fill="#1e293b" stroke="#111" stroke-width="2"/><circle cx="44" cy="32" r="2.5" fill="#cbd5e1"/>
+            </svg>
+          `;
+        case 'mudball':
+          return `
+            <div class="prop-mudball-bounce">
+              <svg width="46" height="44" viewBox="0 0 54 52">
+                <!-- Bola de Lama Gigante c/ gotas e lodo -->
+                <circle cx="27" cy="28" r="19" fill="#78350f" stroke="#290f02" stroke-width="3"/>
+                <path d="M14 20 Q26 12 38 22 Q32 30 22 26 Z" fill="#451a03"/>
+                <circle cx="19" cy="33" r="4" fill="#a3e635" opacity="0.8"/>
+                <circle cx="34" cy="27" r="3" fill="#a3e635" opacity="0.8"/>
+                <!-- Respingos de lama voando -->
+                <circle cx="10" cy="12" r="3.5" fill="#78350f" stroke="#290f02" stroke-width="1.5"/>
+                <circle cx="45" cy="14" r="4" fill="#78350f" stroke="#290f02" stroke-width="1.5"/>
+                <circle cx="28" cy="6" r="3" fill="#a3e635" stroke="#111" stroke-width="1.5"/>
+              </svg>
+            </div>
+          `;
+        case 'mud_machine':
+          return `
+            <div class="prop-machine-rumble">
+              <svg width="54" height="44" viewBox="0 0 62 50">
+                <!-- Trator / Máquina Pesada Atolada na Lama -->
+                <rect x="10" y="14" width="34" height="22" rx="4" fill="#ca8a04" stroke="#111" stroke-width="2.5"/>
+                <rect x="14" y="6" width="6" height="10" fill="#475569" stroke="#111" stroke-width="2"/>
+                <circle cx="17" cy="3" r="3" fill="#94a3b8"/>
+                <circle cx="20" cy="38" r="9" fill="#290f02" stroke="#111" stroke-width="2.5"/>
+                <circle cx="42" cy="38" r="9" fill="#290f02" stroke="#111" stroke-width="2.5"/>
+                <!-- Monte de lama cobrindo as rodas -->
+                <path d="M4 46 Q20 30 32 42 Q45 30 58 46 Z" fill="#78350f" stroke="#290f02" stroke-width="2"/>
+              </svg>
+            </div>
+          `;
+        case 'snowball':
+          return `
+            <div class="prop-mudball-bounce">
+              <svg width="46" height="44" viewBox="0 0 52 50">
+                <!-- Bola de Neve Gigante Rolando -->
+                <circle cx="26" cy="26" r="19" fill="#f8fafc" stroke="#0284c7" stroke-width="3"/>
+                <path d="M15 18 A12 12 0 0 1 36 18" fill="none" stroke="#bae6fd" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M18 33 A10 10 0 0 0 35 31" fill="none" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+                <circle cx="10" cy="11" r="3" fill="#fff" stroke="#38bdf8" stroke-width="1.5"/>
+                <circle cx="43" cy="13" r="3.5" fill="#fff" stroke="#38bdf8" stroke-width="1.5"/>
+              </svg>
+            </div>
+          `;
+        case 'snowman':
+          return `
+            <svg width="44" height="54" viewBox="0 0 50 60">
+              <!-- Boneco de Neve Ártico -->
+              <circle cx="25" cy="43" r="14" fill="#ffffff" stroke="#0284c7" stroke-width="2.5"/>
+              <circle cx="25" cy="23" r="10" fill="#ffffff" stroke="#0284c7" stroke-width="2.5"/>
+              <!-- Cachecol Vermelho e Cenoura -->
+              <rect x="15" y="30" width="20" height="5" rx="2.5" fill="#ef4444" stroke="#111" stroke-width="1.8"/>
+              <polygon points="25,22 36,25 25,27" fill="#f97316" stroke="#111" stroke-width="1.5"/>
+              <!-- Cartola -->
+              <rect x="14" y="12" width="22" height="3" fill="#1e293b"/>
+              <rect x="18" y="3" width="14" height="10" fill="#1e293b" stroke="#111" stroke-width="1.5"/>
+            </svg>
+          `;
+        case 'snow_machine':
+          return `
+            <div class="prop-machine-rumble">
+              <svg width="54" height="42" viewBox="0 0 62 48">
+                <!-- Máquina Limpa-Neve (Snowplow) -->
+                <rect x="8" y="16" width="32" height="18" rx="3" fill="#0284c7" stroke="#111" stroke-width="2.5"/>
+                <rect x="24" y="19" width="12" height="9" fill="#e0f2fe" stroke="#111" stroke-width="1.8"/>
+                <!-- Pá de Neve Frontal -->
+                <path d="M42 14 L54 10 L50 38 L42 34 Z" fill="#facc15" stroke="#111" stroke-width="2.5"/>
+                <rect x="10" y="34" width="30" height="10" rx="5" fill="#1e293b" stroke="#111" stroke-width="2"/>
+              </svg>
+            </div>
+          `;
+        case 'ufo':
+          return `
+            <div class="prop-ufo-hover">
+              <svg width="56" height="54" viewBox="0 0 64 62">
+                <!-- Feixe Trator Luminoso da Nave -->
+                <polygon points="22,28 42,28 54,60 10,60" fill="rgba(34, 211, 238, 0.28)"/>
+                <!-- Cúpula Alienígena -->
+                <path d="M18 22 A14 12 0 0 1 46 22 Z" fill="#22d3ee" stroke="#111" stroke-width="2.5"/>
+                <!-- Disco Metálico Neon -->
+                <ellipse cx="32" cy="24" rx="26" ry="8" fill="#7e22ce" stroke="#111" stroke-width="2.5"/>
+                <circle cx="16" cy="24" r="3" fill="#facc15"/><circle cx="32" cy="26" r="3" fill="#facc15"/><circle cx="48" cy="24" r="3" fill="#facc15"/>
+              </svg>
+            </div>
+          `;
+        case 'spaceship':
+          return `
+            <div class="prop-ufo-hover">
+              <svg width="54" height="46" viewBox="0 0 60 52">
+                <!-- Caça Espacial Sci-Fi -->
+                <polygon points="30,4 54,36 38,32 30,44 22,32 6,36" fill="#06b6d4" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/>
+                <polygon points="30,12 36,28 24,28" fill="#f0abfc" stroke="#111" stroke-width="1.8"/>
+                <!-- Jato de Propulsão -->
+                <polygon points="25,40 35,40 30,51" fill="#facc15"/>
+              </svg>
+            </div>
+          `;
+        case 'cyber_building':
+          return `
+            <svg width="46" height="60" viewBox="0 0 52 66">
+              <rect x="8" y="8" width="36" height="56" rx="3" fill="#0f0728" stroke="#c084fc" stroke-width="2.5"/>
+              <line x1="14" y1="16" x2="38" y2="16" stroke="#22d3ee" stroke-width="3"/>
+              <line x1="14" y1="26" x2="38" y2="26" stroke="#f0abfc" stroke-width="3"/>
+              <line x1="14" y1="36" x2="38" y2="36" stroke="#22d3ee" stroke-width="3"/>
+              <line x1="14" y1="46" x2="38" y2="46" stroke="#facc15" stroke-width="3"/>
+            </svg>
+          `;
+        case 'volcano':
+          return `
+            <div class="prop-volcano-erupt">
+              <svg width="58" height="58" viewBox="0 0 66 66">
+                <!-- Jato de Lava e Bombas Vulcânicas Expelidas -->
+                <g class="lava-plume">
+                  <circle cx="33" cy="14" r="9" fill="#f97316" opacity="0.85"/>
+                  <circle cx="22" cy="9" r="5" fill="#facc15"/>
+                  <circle cx="44" cy="10" r="5.5" fill="#ef4444"/>
+                  <path d="M26 24 Q33 4 40 24" fill="#facc15"/>
+                </g>
+                <!-- Cone do Vulcão -->
+                <polygon points="6,62 22,24 44,24 60,62" fill="#292524" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/>
+                <!-- Rios de Lava escorrendo da cratera -->
+                <path d="M23 24 Q26 38 20 48 Q28 42 31 32 Q34 45 38 52 Q41 38 43 24 Z" fill="#ea580c" stroke="#facc15" stroke-width="1.5"/>
+              </svg>
+            </div>
+          `;
+        default:
+          return '';
+      }
+    }
+
+    // Gera o Diorama Panorâmico de Horizonte no topo da pista conforme a Fase (1 a 5)
+    function buildHorizonDioramaSVG(phaseNum) {
+      if (phaseNum === 1) {
+        // Fase 1: Prédios Urbanos, Guindaste/Máquina e Carros passando
+        return `
+          <svg width="100%" height="100%" viewBox="0 0 360 62" preserveAspectRatio="none">
+            <rect width="360" height="62" fill="#0f172a"/>
+            <!-- Prédios de fundo -->
+            <rect x="10" y="12" width="38" height="50" fill="#1e293b" stroke="#111" stroke-width="2"/>
+            <rect x="16" y="18" width="6" height="6" fill="#facc15"/><rect x="28" y="18" width="6" height="6" fill="#facc15"/>
+            <rect x="16" y="30" width="6" height="6" fill="#38bdf8"/><rect x="28" y="30" width="6" height="6" fill="#facc15"/>
+            <rect x="54" y="6" width="44" height="56" fill="#334155" stroke="#111" stroke-width="2"/>
+            <rect x="62" y="14" width="8" height="6" fill="#facc15"/><rect x="78" y="14" width="8" height="6" fill="#facc15"/>
+            <rect x="62" y="26" width="8" height="6" fill="#facc15"/><rect x="78" y="26" width="8" height="6" fill="#38bdf8"/>
+            <!-- Guindaste / Máquina de Obra -->
+            <line x1="135" y1="58" x2="135" y2="10" stroke="#facc15" stroke-width="5"/>
+            <line x1="120" y1="12" x2="185" y2="12" stroke="#f97316" stroke-width="4"/>
+            <line x1="175" y1="12" x2="175" y2="34" stroke="#cbd5e1" stroke-width="2"/>
+            <rect x="166" y="34" width="18" height="10" fill="#ef4444" stroke="#111" stroke-width="1.5"/>
+            <!-- Carros no Viaduto -->
+            <rect x="215" y="38" width="34" height="14" rx="4" fill="#22c55e" stroke="#111" stroke-width="2"/>
+            <circle cx="223" cy="52" r="4" fill="#111"/><circle cx="241" cy="52" r="4" fill="#111"/>
+            <rect x="268" y="38" width="34" height="14" rx="4" fill="#eab308" stroke="#111" stroke-width="2"/>
+            <circle cx="276" cy="52" r="4" fill="#111"/><circle cx="294" cy="52" r="4" fill="#111"/>
+            <rect x="312" y="10" width="38" height="52" fill="#1e293b" stroke="#111" stroke-width="2"/>
+            <rect x="320" y="18" width="7" height="7" fill="#facc15"/><rect x="334" y="18" width="7" height="7" fill="#38bdf8"/>
+          </svg>
+        `;
+      }
+      if (phaseNum === 2) {
+        // Fase 2: Pântano, Bolas de Lama e Escavadeiras
+        return `
+          <svg width="100%" height="100%" viewBox="0 0 360 62" preserveAspectRatio="none">
+            <rect width="360" height="62" fill="#1a2e05"/>
+            <path d="M0 62 Q60 28 130 52 Q210 20 290 50 Q330 30 360 55 L360 62 Z" fill="#3f6212"/>
+            <!-- Bolas de Lama Gigantes e Trator no horizonte -->
+            <circle cx="55" cy="42" r="15" fill="#78350f" stroke="#290f02" stroke-width="2.5"/>
+            <circle cx="50" cy="38" r="3.5" fill="#a3e635"/>
+            <rect x="145" y="26" width="42" height="24" rx="4" fill="#ca8a04" stroke="#111" stroke-width="2"/>
+            <circle cx="155" cy="52" r="8" fill="#290f02"/><circle cx="177" cy="52" r="8" fill="#290f02"/>
+            <circle cx="265" cy="40" r="17" fill="#78350f" stroke="#290f02" stroke-width="2.5"/>
+            <circle cx="315" cy="45" r="12" fill="#78350f" stroke="#290f02" stroke-width="2.5"/>
+          </svg>
+        `;
+      }
+      if (phaseNum === 3) {
+        // Fase 3: Cordilheira Ártica, Neve, Boneco de Neve e Bolas de Neve
+        return `
+          <svg width="100%" height="100%" viewBox="0 0 360 62" preserveAspectRatio="none">
+            <rect width="360" height="62" fill="#082f49"/>
+            <polygon points="0,62 55,10 115,62" fill="#0284c7" stroke="#bae6fd" stroke-width="1.5"/>
+            <polygon points="37,27 55,10 73,27 64,31 55,24 46,31" fill="#ffffff"/>
+            <polygon points="95,62 165,6 235,62" fill="#0369a1" stroke="#bae6fd" stroke-width="1.5"/>
+            <polygon points="140,26 165,6 190,26 176,30 165,22 154,30" fill="#ffffff"/>
+            <polygon points="220,62 290,12 360,62" fill="#0284c7" stroke="#bae6fd" stroke-width="1.5"/>
+            <polygon points="266,29 290,12 314,29" fill="#ffffff"/>
+            <circle cx="120" cy="48" r="11" fill="#fff" stroke="#38bdf8" stroke-width="2"/>
+            <circle cx="245" cy="46" r="13" fill="#fff" stroke="#38bdf8" stroke-width="2"/>
+          </svg>
+        `;
+      }
+      if (phaseNum === 4) {
+        // Fase 4: Prédios Cyberpunk e Naves Espaciais voando
+        return `
+          <svg width="100%" height="100%" viewBox="0 0 360 62" preserveAspectRatio="none">
+            <rect width="360" height="62" fill="#090418"/>
+            <rect x="18" y="14" width="34" height="48" fill="#1e1b4b" stroke="#c084fc" stroke-width="2"/>
+            <rect x="65" y="8" width="40" height="54" fill="#0f0728" stroke="#22d3ee" stroke-width="2"/>
+            <rect x="260" y="10" width="42" height="52" fill="#1e1b4b" stroke="#e879f9" stroke-width="2"/>
+            <rect x="312" y="18" width="34" height="44" fill="#0f0728" stroke="#22d3ee" stroke-width="2"/>
+            <!-- Naves Espaciais / OVNIs patrulhando o céu -->
+            <polygon points="145,28 165,28 175,60 135,60" fill="rgba(34,211,238,0.25)"/>
+            <ellipse cx="155" cy="26" rx="22" ry="6" fill="#a855f7" stroke="#fff" stroke-width="1.5"/>
+            <ellipse cx="215" cy="20" rx="20" ry="5.5" fill="#06b6d4" stroke="#fff" stroke-width="1.5"/>
+          </svg>
+        `;
+      }
+      // Fase 5: Cadeia de Vulcões em Erupção cuspindo Lava!
+      return `
+        <svg width="100%" height="100%" viewBox="0 0 360 62" preserveAspectRatio="none">
+          <rect width="360" height="62" fill="#1f0404"/>
+          <!-- Vulcão 1 -->
+          <circle cx="70" cy="14" r="10" fill="#f97316"/>
+          <polygon points="20,62 54,22 86,22 120,62" fill="#292524" stroke="#111" stroke-width="2"/>
+          <path d="M56 22 Q68 42 62 56 Q72 40 84 22 Z" fill="#facc15"/>
+          <!-- Vulcão Central Gigante -->
+          <circle cx="185" cy="10" r="13" fill="#ef4444"/>
+          <circle cx="172" cy="8" r="7" fill="#facc15"/><circle cx="198" cy="8" r="7" fill="#facc15"/>
+          <polygon points="125,62 165,18 205,18 245,62" fill="#1c1917" stroke="#111" stroke-width="2"/>
+          <path d="M168 18 Q180 44 174 60 Q188 42 202 18 Z" fill="#ea580c"/>
+          <!-- Vulcão 3 -->
+          <circle cx="295" cy="15" r="9" fill="#f97316"/>
+          <polygon points="248,62 280,24 310,24 344,62" fill="#292524" stroke="#111" stroke-width="2"/>
+          <path d="M282 24 Q295 42 292 56 Q302 40 308 24 Z" fill="#facc15"/>
+        </svg>
+      `;
+    }
+
+    // Atualiza o Horizonte e as Partículas de Clima (Neve na Fase 3, Feixes Cyber na Fase 4, Brasas de Vulcão na Fase 5)
+    function updateHorizonAndAmbientFX(playerKey, phaseNum) {
+      if (lastAmbientPhase[playerKey] === phaseNum) return;
+      lastAmbientPhase[playerKey] = phaseNum;
+
+      const horizonEl = document.getElementById(`horizon-${playerKey}`);
+      if (horizonEl) {
+        horizonEl.innerHTML = buildHorizonDioramaSVG(phaseNum);
+      }
+
+      const ambientEl = document.getElementById(`ambient-${playerKey}`);
+      if (!ambientEl) return;
+      ambientEl.innerHTML = '';
+
+      if (phaseNum === 3) {
+        // Fase 3: Tempestade de Flocos de Neve
+        let snowHTML = '';
+        for (let i = 0; i < 16; i++) {
+          const left = (i * 6.2 + 3) % 94;
+          const dur = (2.2 + (i % 4) * 0.55).toFixed(2);
+          const dly = ((i * 0.35) % 2.8).toFixed(2);
+          const sz = 5 + (i % 3) * 2;
+          snowHTML += `<div class="snow-flake" style="left:${left}%; --dur:${dur}s; --dly:-${dly}s; --sz:${sz}px;"></div>`;
+        }
+        ambientEl.innerHTML = snowHTML;
+      } else if (phaseNum === 4) {
+        // Fase 4: Feixes de Luz Sci-Fi / Naves
+        let cyberHTML = '';
+        for (let i = 0; i < 10; i++) {
+          const left = (i * 9.5 + 5) % 92;
+          const dur = (1.3 + (i % 3) * 0.4).toFixed(2);
+          const dly = ((i * 0.25) % 1.8).toFixed(2);
+          cyberHTML += `<div class="cyber-star" style="left:${left}%; --dur:${dur}s; --dly:-${dly}s;"></div>`;
+        }
+        ambientEl.innerHTML = cyberHTML;
+      } else if (phaseNum === 5) {
+        // Fase 5: Brasas e Fagulhas de Vulcão subindo
+        let emberHTML = '';
+        for (let i = 0; i < 16; i++) {
+          const left = (i * 6 + 4) % 94;
+          const dur = (1.8 + (i % 4) * 0.45).toFixed(2);
+          const dly = ((i * 0.3) % 2.4).toFixed(2);
+          const sz = 5 + (i % 3) * 2;
+          emberHTML += `<div class="lava-ember" style="left:${left}%; --dur:${dur}s; --dly:-${dly}s; --sz:${sz}px;"></div>`;
+        }
+        ambientEl.innerHTML = emberHTML;
+      }
+    }
+
+    // Atualiza o visual dos Jatos de Fogo em tempo real sem precisar recriar toda a pista
+    function refreshFireJetsVisuals() {
+      const jetClass = fireJetState === 'FIRE' ? 'jet-active' : (fireJetState === 'WARN' ? 'jet-warn' : '');
+      const streamText = fireJetState === 'FIRE'
+        ? '🔥 JATO DE FOGO! ESPERE! 🔥'
+        : (fireJetState === 'WARN' ? '⚠️ AQUECENDO... ESPERE!' : '🟢 JATO APAGADO — DESAFIE!');
+
+      document.querySelectorAll('[data-fire-jet="1"]').forEach(el => {
+        el.className = `obs-fire-jet-row ${jetClass}`;
+        const stream = el.querySelector('.fire-stream');
+        if (stream) stream.textContent = streamText;
+      });
+
+      ['botao', 'ultrassom', 'pot'].forEach(k => {
+        const ph = getPlayerPhase(dist[k]);
+        const fireHud = document.getElementById(`fire-hud-${k}`);
+        if (!fireHud) return;
+        if (ph.num === 5 && dist[k] < TRACK_LENGTH_M) {
+          fireHud.classList.add('visible');
+          fireHud.classList.remove('state-safe', 'state-warn', 'state-fire');
+          if (fireJetState === 'SAFE') {
+            fireHud.classList.add('state-safe');
+            fireHud.textContent = '🟢 JATO APAGADO — AVANCE/DESAFIE AGORA!';
+          } else if (fireJetState === 'WARN') {
+            fireHud.classList.add('state-warn');
+            fireHud.textContent = '⚠️ AQUECENDO... PARE E ESPERE!';
+          } else {
+            fireHud.classList.add('state-fire');
+            fireHud.textContent = '🔥 JATO DE FOGO! ESPERE APAGAR!';
+          }
+        } else {
+          fireHud.classList.remove('visible');
+        }
+      });
+    }
+
+    // Converte uma metragem (m) dentro da Fase atual (ph.minM até ph.maxM = 150m)
+    // para a posição vertical real em escala na tela (de 5% na base até 78% no topo da Fase!)
+    function phaseMeterToBottomPct(m, ph) {
+      const ratio = Math.max(0, Math.min(1, (m - ph.minM) / PHASE_LENGTH_M));
+      return 5 + ratio * 73;
+    }
+
+    function updatePositions() {
+      const leaderDist = Math.max(dist.botao, dist.ultrassom, dist.pot);
+      ['botao', 'ultrassom', 'pot'].forEach(k => {
+        const gapToLeader = leaderDist - dist[k];
+        const isLead = leaderDist > 0 && gapToLeader === 0;
+        const ph = getPlayerPhase(dist[k]);
+        const blockingObs = getBlockingObstacle(k);
+        const runnerEl = document.getElementById(`r-${k}`);
+
+        // Atualiza o Diorama de Horizonte e Efeitos Climáticos da Fase
+        updateHorizonAndAmbientFX(k, ph.num);
+
+        // Se o jogador mudou de Fase, aplica o novo Cenário, reseta a posição p/ a base da nova Fase e dispara a Transição!
+        const colId = k === 'pot' ? 'col-pot' : `col-${k}`;
+        const colEl = document.getElementById(colId);
+        if (colEl) {
+          colEl.classList.remove('scenery-phase-1', 'scenery-phase-2', 'scenery-phase-3', 'scenery-phase-4', 'scenery-phase-5');
+          colEl.classList.add(`scenery-phase-${ph.num}`);
+        }
+        if (ph.num !== currentRunnerPhase[k]) {
+          const enteredHigherPhase = ph.num > currentRunnerPhase[k];
+          currentRunnerPhase[k] = ph.num;
+          if (runnerEl) {
+            runnerEl.classList.add('instant-phase-reset');
+            setTimeout(() => runnerEl.classList.remove('instant-phase-reset'), 50);
+          }
+          if (enteredHigherPhase) {
+            triggerPhaseTransition(k, ph);
+          }
+        }
+
+        // Na largada (0m) mostra 0m; durante a corrida o líder fica com a coroinha e os outros falam quanto falta até ele
+        document.getElementById(`b-${k}`).innerHTML = isLead ? CROWN_SVG : `${gapToLeader}m`;
+        document.getElementById(`pos-${k}`).textContent = `Pista: ${dist[k]}m / ${TRACK_LENGTH_M}m (Fase ${ph.num}: ${ph.minM}m–${ph.maxM}m)`;
+
+        // Atualiza Badge da Fase atual (1/5 até 5/5)
+        const phaseEl = document.getElementById(`phase-${k}`);
+        if (phaseEl) {
+          phaseEl.textContent = dist[k] >= TRACK_LENGTH_M ? '🏆 VENCEDOR 750m! 🏆' : ph.title;
+          phaseEl.classList.toggle('phase-5-fire', ph.num === 5 && dist[k] < TRACK_LENGTH_M);
+        }
+
+        // Atualiza HUD e destaque da caixa QTE quando está bloqueado em um Obstáculo Inevitável!
+        const obsHudEl = document.getElementById(`obs-hud-${k}`);
+        const qteBoxEl = document.getElementById(`qte-${k}`);
+        const comboEl = document.getElementById(`combo-${k}`);
+        const gainVal = k === 'ultrassom' ? 20 : 15;
+
+        if (obsHudEl && qteBoxEl && comboEl) {
+          if (blockingObs) {
+            obsHudEl.classList.add('visible');
+            obsHudEl.textContent = `⚔️ DESAFIO (${obsChallengeHits[k]}/${blockingObs.req}): ATINJA OS NÚMEROS ALEATÓRIOS!`;
+            qteBoxEl.classList.add('challenging-obstacle');
+            comboEl.textContent = `⚔️ DESAFIO: ${obsChallengeHits[k]} / ${blockingObs.req} ALVOS`;
+          } else {
+            obsHudEl.classList.remove('visible');
+            qteBoxEl.classList.remove('challenging-obstacle');
+            comboEl.textContent = `PISTA LIVRE (+${gainVal}m)`;
+          }
+        }
+
+        // Atualiza largura da zona (sempre FIXA no Push Button!) e dicas de cada sensor
+        if (k === 'botao') {
+          zoneWidth = FIXED_ZONE_WIDTH;
+          document.getElementById('zone').style.width = zoneWidth + '%';
+          const speedMult = (1 + (dist.botao / TRACK_LENGTH_M) * 1.0).toFixed(2);
+          document.getElementById('hint-botao').textContent = blockingObs
+            ? `⚔️ DESAFIO (${obsChallengeHits.botao}/${blockingObs.req}): Acerte o quadrado fixo! (Vel: ${speedMult}x)`
+            : `[ESPAÇO] ou Clique no quadrado verde! (Vel: ${speedMult}x | +15m)`;
+        } else if (k === 'ultrassom') {
+          document.getElementById('hint-ultrassom').textContent = blockingObs
+            ? `⚔️ DESAFIO (${obsChallengeHits.ultrassom}/${blockingObs.req}): Atinja os números aleatórios seguidos!`
+            : `Acerte a distância (±${ph.uTol}cm) — Fase ${ph.num} (+20m)`;
+        } else if (k === 'pot') {
+          document.getElementById('hint-pot').textContent = blockingObs
+            ? `⚔️ DESAFIO (${obsChallengeHits.pot}/${blockingObs.req}): Atinja os ângulos aleatórios!`
+            : `Gire 1/2 volta (±${ph.potTol}°) c/ mouse ou ⬅️➡️ (+15m)`;
+        }
+
+        // POSIÇÃO EM ESCALA REAL DA FASE (150m inteiros visíveis de 5% até 78% da pista):
+        // O personagem REALMENTE caminha/avança de baixo para cima ao longo dos 150m da Fase!
+        const runnerBottom = blockingObs
+          ? Math.max(5, phaseMeterToBottomPct(blockingObs.m, ph) - 4.5)
+          : phaseMeterToBottomPct(dist[k], ph);
+        if (runnerEl) {
+          runnerEl.style.bottom = runnerBottom + '%';
+        }
+
+        const ruler = document.getElementById(`ruler-${k}`);
+        ruler.innerHTML = '';
+
+        // 1. Renderiza TODA a Fase atual em escala (de ph.minM até ph.maxM de 25m em 25m)
+        for (let m = ph.minM; m <= ph.maxM; m += 25) {
+          const lineBottom = phaseMeterToBottomPct(m, ph);
+          const line = document.createElement('div');
+          if (m === 0) {
+            line.className = 'col-meter-line start-line';
+            line.innerHTML = '<span>🏁 LARGADA 0m — FASE 1: OBRAS 🏁</span>';
+          } else if (m === TRACK_LENGTH_M) {
+            line.className = 'col-meter-line finish';
+            line.innerHTML = '<span>🏁 CHEGADA FINAL 750m 🏁</span>';
+          } else if (m === ph.minM) {
+            line.className = 'col-meter-line start-line';
+            line.innerHTML = `<span>🚩 INÍCIO FASE ${ph.num} (${m}m) 🚩</span>`;
+          } else if (m === ph.maxM) {
+            const nextPh = PHASES[Math.min(4, m / PHASE_LENGTH_M)];
+            line.className = 'col-meter-line phase-gate';
+            line.innerHTML = `<span>${nextPh.gateLabel}</span>`;
+          } else {
+            line.className = 'col-meter-line';
+            line.innerHTML = `
+              <span class="meter-pill-tag">${m}m</span>
+              <span class="track-chevron">❯❯❯</span>
+              <span class="meter-pill-tag">${m}m</span>
+            `;
+          }
+          line.style.bottom = lineBottom + '%';
+          ruler.appendChild(line);
+        }
+
+        // 2. Renderiza em escala todos os elementos de Ambientação desta Fase (ph.minM a ph.maxM)
+        SCENERY_PROPS.forEach(prop => {
+          if (prop.m < ph.minM || prop.m > ph.maxM) return;
+          const propBottom = phaseMeterToBottomPct(prop.m, ph);
+          const propEl = document.createElement('div');
+          propEl.className = `track-scenery-prop side-${prop.side}`;
+          propEl.style.bottom = propBottom + '%';
+          propEl.innerHTML = buildSceneryPropSVG(prop.type);
+          ruler.appendChild(propEl);
+        });
+
+        // 3. Renderiza em escala todas as Barreiras de Obstáculos Inevitáveis desta Fase (ph.minM a ph.maxM)
+        TRACK_OBSTACLES.forEach(obs => {
+          if (obs.m < ph.minM || obs.m > ph.maxM) return;
+          const isLockedHere = blockingObs && blockingObs.m === obs.m;
+          const isCleared = clearedObstacles[k].has(obs.m);
+          const obsBottom = phaseMeterToBottomPct(obs.m, ph);
+
+          const obsEl = document.createElement('div');
+          obsEl.className = 'track-obstacle' +
+            (isLockedHere ? ' locked-barrier' : '') +
+            (isCleared ? ' cleared-barrier' : '');
+          obsEl.style.bottom = obsBottom + '%';
+          obsEl.innerHTML = buildObstacleHTML(obs, isLockedHere, isCleared, obsChallengeHits[k]);
+          ruler.appendChild(obsEl);
+        });
+      });
+
+      refreshFireJetsVisuals();
+    }
+
+    // Metadados dos 3 corredores para montar o Placar / Pódio com Imagem
+    const RUNNER_INFO = {
+      botao: {
+        name: 'BOTÃO',
+        tag: 'PUSH BUTTON',
+        color: '#22c55e',
+        svgId: 'svg-botao'
+      },
+      ultrassom: {
+        name: 'ULTRASSOM',
+        tag: 'SENSOR HC-SR04',
+        color: '#ec4899',
+        svgId: 'svg-ultrassom'
+      },
+      pot: {
+        name: 'POTENCIÔMETRO',
+        tag: 'KNOB 1/2 VOLTA',
+        color: '#06b6d4',
+        svgId: 'svg-pot'
+      }
+    };
+
+    // Exibe o Placar / Pódio com imagem após 2 jogadores cruzarem os 750m (e novamente quando o 3º cruzar!)
+    function showPodiumScoreboard(customOrder) {
+      let ranked;
+      if (Array.isArray(customOrder) && customOrder.length === 3) {
+        ranked = customOrder;
+      } else {
+        const allKeys = ['botao', 'ultrassom', 'pot'];
+        const finished = [...finishOrder];
+        const remaining = allKeys
+          .filter(k => !finished.includes(k))
+          .sort((a, b) => dist[b] - dist[a]);
+        ranked = [...finished, ...remaining].slice(0, 3);
+      }
+
+      const [firstKey, secondKey, thirdKey] = ranked;
+      const stageEl = document.getElementById('podium-stage');
+      const subEl = document.getElementById('podium-summary-sub');
+      const kickerEl = document.getElementById('podium-kicker-badge');
+      const overlayEl = document.getElementById('podium-overlay');
+      if (!stageEl || !overlayEl) return;
+
+      if (kickerEl) {
+        kickerEl.textContent = finishOrder.length >= 3
+          ? '🏁 PROVA COMPLETA — TODOS OS 3 CORREDORES CRUZARAM 750m!'
+          : '🏁 FIM DE PROVA — 2 CORREDORES CRUZARAM 750m!';
+      }
+
+      if (subEl) {
+        subEl.textContent = `🥇 1º ${RUNNER_INFO[firstKey].name} • 🥈 2º ${RUNNER_INFO[secondKey].name} • 🥉 3º ${RUNNER_INFO[thirdKey].name}`;
+      }
+
+      // Ordem visual clássica de pódio: 2º Lugar (esquerda), 1º Lugar (centro mais alto), 3º Lugar (direita)
+      const podiumSlots = [
+        { key: secondKey, place: 2, medal: '🥈', label: '2º LUGAR' },
+        { key: firstKey,  place: 1, medal: '🥇', label: '1º CAMPEÃO' },
+        { key: thirdKey,  place: 3, medal: '🥉', label: '3º LUGAR' }
+      ];
+
+      stageEl.innerHTML = podiumSlots.map(slot => {
+        const info = RUNNER_INFO[slot.key];
+        const charSvg = document.getElementById(info.svgId)?.innerHTML || '';
+        const finalMeters = dist[slot.key];
+        return `
+          <div class="podium-column place-${slot.place}">
+            <div class="podium-avatar-frame" style="border-color: ${slot.place === 1 ? '#facc15' : info.color};">
+              <div class="podium-medal-badge">${slot.medal}</div>
+              <div class="podium-avatar-svg">${charSvg}</div>
+            </div>
+            <div class="podium-runner-name" style="color: ${info.color};">${info.name}</div>
+            <div class="podium-runner-dist">${finalMeters}m / ${TRACK_LENGTH_M}m</div>
+            <div class="podium-pedestal">
+              <div>${slot.place}º</div>
+              <span>${slot.label}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      overlayEl.classList.add('active');
+    }
+
+    function closePodiumScoreboard() {
+      const overlayEl = document.getElementById('podium-overlay');
+      if (overlayEl) overlayEl.classList.remove('active');
+    }
+
+    function resetRaceFromPodium() {
+      dist.botao = 0;
+      dist.ultrassom = 0;
+      dist.pot = 0;
+      clearedObstacles.botao.clear();
+      clearedObstacles.ultrassom.clear();
+      clearedObstacles.pot.clear();
+      obsChallengeHits.botao = 0;
+      obsChallengeHits.ultrassom = 0;
+      obsChallengeHits.pot = 0;
+      currentRunnerPhase.botao = 1;
+      currentRunnerPhase.ultrassom = 1;
+      currentRunnerPhase.pot = 1;
+      lastAmbientPhase.botao = 0;
+      lastAmbientPhase.ultrassom = 0;
+      lastAmbientPhase.pot = 0;
+      finishOrder = [];
+      lastPodiumFinisherCount = 0;
+      resetPlayerTimer('pot');
+      closePodiumScoreboard();
+      updatePositions();
+    }
+
+    // Comando global para testar o Placar / Pódio imediatamente pelo Console (F12)
+    window.testarPlacar = function(primeiro = 'botao', segundo = 'ultrassom', terceiro = 'pot') {
+      if (dist[primeiro] < TRACK_LENGTH_M) dist[primeiro] = TRACK_LENGTH_M;
+      if (dist[segundo] < TRACK_LENGTH_M) dist[segundo] = TRACK_LENGTH_M;
+      finishOrder = [primeiro, segundo];
+      lastPodiumFinisherCount = finishOrder.length;
+      updatePositions();
+      showPodiumScoreboard([primeiro, segundo, terceiro]);
+      return `🏆 Placar de teste exibido! Ordem: 1º ${primeiro}, 2º ${segundo}, 3º ${terceiro}`;
+    };
+
+    // Processa o acerto do sensor: no Desafio de Obstáculo, sorteia novos números aleatórios até completar a sequência!
+    function tryAdvanceRunner(playerKey, gainMeters, qteBoxId) {
+      if (dist[playerKey] >= TRACK_LENGTH_M) return false;
+      const curM = dist[playerKey];
+      const ph = getPlayerPhase(curM);
+
+      // Fase 5 (600m a 750m): Jatos de Fogo! Se tentar avançar ou desafiar com o jato de fogo ligado, queima!
+      if (ph.num === 5 && fireJetState === 'FIRE') {
+        triggerHazardPenalty(playerKey, '🔥 QUEIMOU NO JATO DE FOGO! ESPERE APAGAR! (-20m)', 20, 600);
+        return false;
+      }
+
+      const blockingObs = getBlockingObstacle(playerKey);
+      if (blockingObs) {
+        obsChallengeHits[playerKey]++;
+
+        // Ainda faltam números aleatórios para completar o Desafio deste Obstáculo!
+        if (obsChallengeHits[playerKey] < blockingObs.req) {
+          flashQte(qteBoxId);
+          pickNewRandomTarget(playerKey);
+          resetPlayerTimer(playerKey);
+          updatePositions();
+          return true;
+        }
+
+        // Completou TODOS os números aleatórios do Desafio do Obstáculo -> Destrói a barreira e dá o Dash!
+        clearedObstacles[playerKey].add(blockingObs.m);
+        obsChallengeHits[playerKey] = 0;
+        const afterClearTarget = Math.min(TRACK_LENGTH_M, curM + gainMeters);
+        const nextObs = getFirstObstacleInPath(playerKey, curM + 1, afterClearTarget);
+        dist[playerKey] = nextObs ? nextObs.m : afterClearTarget;
+      } else {
+        // Pista livre: verifica se existe um obstáculo não superado no caminho; se houver, trava nele!
+        const targetM = Math.min(TRACK_LENGTH_M, curM + gainMeters);
+        const pathObs = getFirstObstacleInPath(playerKey, curM, targetM);
+        if (pathObs) {
+          dist[playerKey] = pathObs.m;
+          obsChallengeHits[playerKey] = 0;
+        } else {
+          dist[playerKey] = targetM;
+        }
+      }
+
+      // Verifica se o jogador acabou de cruzar a linha de chegada (750m)
+      if (dist[playerKey] >= TRACK_LENGTH_M && !finishOrder.includes(playerKey)) {
+        finishOrder.push(playerKey);
+      }
+
+      flashQte(qteBoxId);
+      triggerDashAnimation(playerKey);
+      pickNewRandomTarget(playerKey);
+      resetPlayerTimer(playerKey);
+      updatePositions();
+
+      // Exibe o Placar quando o 2º corredor cruzar os 750m E exibe NOVAMENTE quando o 3º corredor também cruzar!
+      if (finishOrder.length >= 2 && finishOrder.length > lastPodiumFinisherCount) {
+        lastPodiumFinisherCount = finishOrder.length;
+        setTimeout(() => {
+          showPodiumScoreboard();
+        }, 550);
+      }
+
+      return true;
+    }
+
+    function hitBotao() {
+      const btnIllust = document.getElementById('arcade-btn-illust');
+      if (btnIllust) {
+        btnIllust.classList.add('pressed');
+        setTimeout(() => btnIllust.classList.remove('pressed'), 140);
+      }
+      const ph = getPlayerPhase(dist.botao);
+      if (ballPos >= zoneStart - 3 && ballPos <= zoneStart + zoneWidth + 3) {
+        tryAdvanceRunner('botao', 15, 'qte-botao');
+      } else {
+        // Errou o quadrado verde do botão -> muda a posição e recua!
+        pickNewRandomTarget('botao');
+        triggerHazardPenalty('botao', ph.penaltyMsg, ph.penaltyM, ph.minM);
+      }
+    }
+
+    const slider = document.getElementById('u-slider');
+    slider.addEventListener('input', () => {
+      document.getElementById('u-cur').textContent = slider.value + 'cm';
+      const uVisCur = document.getElementById('u-visual-cur');
+      if (uVisCur) {
+        uVisCur.style.left = (((+slider.value - 2) / 48) * 88 + 6) + '%';
+      }
+    });
+
+    const dial = document.getElementById('pot-dial');
+    function updatePot(deg, fromKeyboard = false, isInit = false) {
+      if (isInit) {
+        pCur = Math.max(0, Math.min(180, Math.round(deg)));
+        pReqDir = pTgt > pCur ? 1 : -1;
+        pAnchorDeg = pCur;
+        document.getElementById('pot-wedge').style.transform = `translateY(50%) rotate(${pCur - 180}deg)`;
+        document.getElementById('pot-tgt').style.transform = `rotate(${pTgt - 180}deg)`;
+        document.getElementById('p-cur').textContent = pCur + '°';
+        document.getElementById('p-tgt').textContent = pTgt + '°';
+        refreshPotDirectionBadge();
+        return;
+      }
+
+      // Se estiver no cooldown de travamento, ignora novas leituras até expirar (evita loop infinito!)
+      if (potJamTimer > 0 || potCooldown > 0) return;
+
+      const targetDeg = Math.max(0, Math.min(180, Math.round(deg)));
+      const delta = targetDeg - pCur;
+      const absDelta = Math.abs(delta);
+      if (absDelta === 0) return;
+
+      // 1. TRAVA TEMPORÁRIA (Giro Brusco): Cooldown curto de 1.2s apenas UMA VEZ
+      if (!fromKeyboard && absDelta > 45) {
+        potJamTimer = 70; // ~1.1 segundo de cooldown a 60fps
+        pHold = 0;
+        dragging = false;
+        pCur = targetDeg; // Atualiza a posição para não reativar o delta no próximo frame!
+        pAnchorDeg = targetDeg;
+        refreshPotDirectionBadge();
+        return;
+      }
+
+      pCur = targetDeg;
+      document.getElementById('pot-wedge').style.transform = `translateY(50%) rotate(${pCur - 180}deg)`;
+      document.getElementById('pot-tgt').style.transform = `rotate(${pTgt - 180}deg)`;
+      document.getElementById('p-cur').textContent = pCur + '°';
+      document.getElementById('p-tgt').textContent = pTgt + '°';
+
+      const ph = getPlayerPhase(dist.pot);
+      const blockingObs = getBlockingObstacle('pot');
+      const effectiveTol = blockingObs ? Math.max(4, ph.potTol - 2) : ph.potTol;
+
+      // Atualiza âncora de progresso no sentido correto
+      if (pReqDir === 1 && pCur > pAnchorDeg) pAnchorDeg = pCur;
+      if (pReqDir === -1 && pCur < pAnchorDeg) pAnchorDeg = pCur;
+
+      // 2. SENTIDO OBRIGATÓRIO (Horário ↻ / Anti-horário ↺):
+      // Se girar para o lado errado (> 8° contra o sentido pedido), a trava do cofre reseta e perde metros!
+      const turnedWrongWay =
+        (pReqDir === 1 && pCur < pAnchorDeg - 8) ||
+        (pReqDir === -1 && pCur > pAnchorDeg + 8);
+
+      if (turnedWrongWay) {
+        potCooldown = 22;
+        pHold = 0;
+        dragging = false;
+        pickNewRandomTarget('pot');
+        triggerHazardPenalty('pot', `🔒 SENTIDO ERRADO NO COFRE! -${ph.penaltyM}m`, ph.penaltyM, ph.minM);
+        return;
+      }
+
+      // 3. PENALIDADE POR PASSAR DO PONTO (Overshoot):
+      // Se passar direto do ângulo-alvo além da margem, a combinação escapa e perde metros!
+      const overshotTarget =
+        (pReqDir === 1 && pCur > pTgt + effectiveTol + 4) ||
+        (pReqDir === -1 && pCur < pTgt - effectiveTol - 4);
+
+      if (overshotTarget) {
+        potCooldown = 22;
+        pHold = 0;
+        dragging = false;
+        pickNewRandomTarget('pot');
+        triggerHazardPenalty('pot', `🔒 PASSOU DO PONTO (${pTgt}°)! -${ph.penaltyM}m`, ph.penaltyM, ph.minM);
+        return;
+      }
+    }
+
+    function getHalfTurnDeg(e) {
+      const r = dial.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.bottom;
+      const dx = e.clientX - cx;
+      const dy = cy - e.clientY;
+      if (dy <= 0) return dx < 0 ? 0 : 180;
+      return (Math.atan2(dy, -dx) * 180) / Math.PI;
+    }
+
+    dial.addEventListener('mousedown', e => {
+      if (potJamTimer > 0) return;
+      dragging = true;
+      updatePot(getHalfTurnDeg(e), false);
+    });
+    window.addEventListener('mouseup', () => dragging = false);
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      updatePot(getHalfTurnDeg(e), false);
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space') { e.preventDefault(); hitBotao(); }
+      if (e.key === 'w' || e.key === 'W') { slider.value = Math.min(50, +slider.value + 2); slider.dispatchEvent(new Event('input')); }
+      if (e.key === 's' || e.key === 'S') { slider.value = Math.max(2, +slider.value - 2); slider.dispatchEvent(new Event('input')); }
+      if (e.key === 'ArrowRight') updatePot(pCur + 4, true);
+      if (e.key === 'ArrowLeft') updatePot(pCur - 4, true);
+    });
+
+    function loop() {
+      if (potCooldown > 0) potCooldown--;
+
+      // Controle do Cooldown de Mola Travada (decresce e destrava limpo)
+      if (potJamTimer > 0) {
+        potJamTimer--;
+        refreshPotDirectionBadge();
+      } else {
+        const phPot = getPlayerPhase(dist.pot);
+        const potBlocked = getBlockingObstacle('pot');
+        const effectivePotTol = potBlocked ? Math.max(4, phPot.potTol - 2) : phPot.potTol;
+
+        if (potCooldown === 0 && Math.abs(pCur - pTgt) <= effectivePotTol) {
+          dial.classList.add('in-zone');
+          pHold += 4.6; // Precisa parar e segurar ~0.35s no ponto sem passar direto!
+          if (pHold >= 100) {
+            pHold = 0;
+            potCooldown = 20;
+            dial.classList.remove('in-zone');
+            tryAdvanceRunner('pot', 15, 'qte-pot');
+          }
+        } else {
+          dial.classList.remove('in-zone');
+          pHold = Math.max(0, pHold - 4);
+        }
+      }
+      const potLockFillEl = document.getElementById('pot-lock-fill');
+      if (potLockFillEl) {
+        potLockFillEl.style.width = pHold + '%';
+      }
+
+      // 1. Ciclo dos Jatos de Fogo da Fase 5 (Alterna: SAFE -> WARN -> FIRE)
+      fireCycleTimer++;
+      const cycleTick = fireCycleTimer % 360; // ~6 segundos por ciclo completo a 60fps
+      const prevFireState = fireJetState;
+      if (cycleTick < 185) {
+        fireJetState = 'SAFE'; // ~3.1s Fogo apagado (pode avançar/desafiar!)
+      } else if (cycleTick < 250) {
+        fireJetState = 'WARN'; // ~1.1s Aquecendo grelha (aviso amarelo!)
+      } else {
+        fireJetState = 'FIRE'; // ~1.8s Jato de Fogo ativo (tem que esperar!)
+      }
+      if (fireJetState !== prevFireState) {
+        refreshFireJetsVisuals();
+      }
+
+      // 2. Cronômetro de Tempo apenas para o Potenciômetro (Push Button e Ultrassom não têm tempo!)
+      {
+        const k = 'pot';
+        const txtEl = document.getElementById('timer-txt-pot');
+        const barEl = document.getElementById('timer-bar-pot');
+        if (txtEl && barEl) {
+          const ph = getPlayerPhase(dist[k]);
+          const blockingObs = getBlockingObstacle(k);
+
+          if (dist[k] >= TRACK_LENGTH_M) {
+            txtEl.textContent = '🏆 CHEGOU EM 750m!';
+            barEl.style.width = '100%';
+            barEl.classList.remove('low-time');
+          } else if (dist[k] === 0 && !blockingObs) {
+            txtEl.textContent = `⏱️ LARGADA (${(qteTimer[k].max / 60).toFixed(1)}s)`;
+            barEl.style.width = '100%';
+            barEl.classList.remove('low-time');
+          } else if (ph.num === 5 && fireJetState !== 'SAFE') {
+            txtEl.textContent = '⏸️ ESPERE O FOGO APAGAR!';
+          } else {
+            qteTimer[k].left--;
+            const secs = Math.max(0, qteTimer[k].left / 60).toFixed(1);
+            const pct = Math.max(0, (qteTimer[k].left / qteTimer[k].max) * 100);
+            txtEl.textContent = blockingObs ? `⏱️ DESAFIO: ${secs}s` : `⏱️ TEMPO: ${secs}s`;
+            barEl.style.width = pct + '%';
+            barEl.classList.toggle('low-time', pct < 35);
+
+            if (qteTimer[k].left <= 0) {
+              pickNewRandomTarget(k);
+              const failMsg = blockingObs
+                ? `⏱️ TEMPO ESGOTADO NO DESAFIO! -${ph.penaltyM}m`
+                : `⏱️ TEMPO ESGOTADO! -${ph.penaltyM}m`;
+              triggerHazardPenalty(k, failMsg, ph.penaltyM, ph.minM);
+            }
+          }
+        }
+      }
+
+      // 3. Movimento da bolinha do Push Button: começa em 1.0x (0.85) e sobe até 2.0x (1.70) nos 750m,
+      // mantendo o tamanho do quadrado verde sempre fixo (24%)!
+      const botaoProgress = Math.min(1, dist.botao / TRACK_LENGTH_M);
+      const botaoBlocked = getBlockingObstacle('botao');
+      const curBallSpeed = 0.85 * (1 + botaoProgress * 1.0) + (botaoBlocked ? 0.08 : 0);
+      ballPos += ballDir * curBallSpeed;
+      if (ballPos >= 92) { ballPos = 92; ballDir = -1; }
+      if (ballPos <= 8) { ballPos = 8; ballDir = 1; }
+      document.getElementById('ball').style.left = ballPos + '%';
+
+      // 3. Ultrassom: Alvo FICA FIXO até ser atingido (sem tempo e sem mexer sozinho!)
+      const phUltra = getPlayerPhase(dist.ultrassom);
+      const uInZone = Math.abs(+slider.value - uTarget) <= phUltra.uTol;
+      const uVisCurEl = document.getElementById('u-visual-cur');
+      if (uVisCurEl) {
+        uVisCurEl.classList.toggle('locked-on', uInZone);
+      }
+      if (uInZone) {
+        uHold += phUltra.uFillSpeed;
+        if (uHold >= 100) {
+          uHold = 0;
+          tryAdvanceRunner('ultrassom', 20, 'qte-ultrassom');
+        }
+      } else {
+        uHold = Math.max(0, uHold - (1.2 + phUltra.num * 0.25));
+      }
+      document.getElementById('u-fill').style.width = uHold + '%';
+
+      requestAnimationFrame(loop);
+    }
+
+    updatePot(90, false, true);
+
+    // =========================================================================
+    // INTEGRAÇÃO WEBSOCKETS DIRETA (COMUNICAÇÃO EM TEMPO REAL)
+    // =========================================================================
+    const WS_URL = 'ws://' + (window.location.hostname || '127.0.0.1') + ':9001';
+    let socket = null;
+    let lastRankSentTime = 0;
+
+    function initSocket() {
+      const statusText = document.getElementById('mqtt-status-text');
+      const indicator = document.getElementById('mqtt-indicator');
+
+      try {
+        socket = new WebSocket(WS_URL);
+      } catch(e) {
+        if (statusText) statusText.textContent = 'WS: Erro ao iniciar';
+        return;
+      }
+
+      socket.onopen = function() {
+        console.log('[GAME WS] Conectado ao Servidor na porta 9001!');
+        if (indicator) { indicator.style.background = '#22c55e'; indicator.style.boxShadow = '0 0 10px #22c55e'; }
+        if (statusText) statusText.textContent = 'SENSORES: Conectado (Ao Vivo)';
+      };
+
+      socket.onclose = function() {
+        if (indicator) { indicator.style.background = '#ef4444'; indicator.style.boxShadow = '0 0 10px #ef4444'; }
+        if (statusText) statusText.textContent = 'SENSORES: Desconectado';
+        setTimeout(initSocket, 2000);
+      };
+
+      socket.onerror = function() {
+        if (indicator) { indicator.style.background = '#eab308'; indicator.style.boxShadow = '0 0 10px #eab308'; }
+        if (statusText) statusText.textContent = 'SENSORES: Conectando...';
+      };
+
+      socket.onmessage = function(event) {
+        try {
+          const msg = JSON.parse(event.data);
+          const topic = msg.topic;
+          const payload = (msg.payload || '').trim();
+
+          // 1. ESP Fim de Curso / Botão
+          if (topic === 'sensores/fimdecurso/estado') {
+            if (payload === 'PRESSIONADO') {
+              hitBotao();
+            }
+          }
+          // 2. ESP Ultrassom (Distância em cm)
+          else if (topic === 'sensores/ultrassom/distancia') {
+            const val = parseFloat(payload);
+            if (!isNaN(val) && val >= 2 && val <= 50) {
+              const uSlider = document.getElementById('u-slider');
+              if (uSlider) {
+                uSlider.value = Math.round(val);
+                uSlider.dispatchEvent(new Event('input'));
+              }
+            }
+          }
+          // 3. ESP Potenciômetro
+          else if (topic === 'sensores/potenciometro/porcentagem' || topic === 'sensores/potenciometro/valor') {
+            let deg = 90;
+            if (topic.endsWith('porcentagem')) {
+              const pct = parseFloat(payload);
+              deg = (pct / 100.0) * 180.0;
+            } else {
+              const raw = parseInt(payload, 10);
+              deg = (raw / 4095.0) * 180.0;
+            }
+            if (!isNaN(deg)) {
+              updatePot(deg, false);
+            }
+          }
+        } catch(err) {
+          console.error('[GAME WS] Erro ao processar mensagem:', err);
+        }
+      };
+    }
+
+    window.reconnectMQTTClient = function() {
+      if (socket) {
+        try { socket.close(); } catch(e){}
+      }
+      initSocket();
+    };
+
+    function publishRaceRankingsToESPs() {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+
+      const now = Date.now();
+      if (now - lastRankSentTime < 1000) return;
+      lastRankSentTime = now;
+
+      const ranking = [
+        { id: 'botao', name: 'Botao', d: dist.botao },
+        { id: 'ultrassom', name: 'Ultrassom', d: dist.ultrassom },
+        { id: 'pot', name: 'Potenciom', d: dist.pot }
+      ].sort((a, b) => b.d - a.d);
+
+      ranking.forEach((item, idx) => {
+        const pos = idx + 1;
+        const payload = JSON.stringify({ pos: pos, m: item.d, leaderDist: ranking[0].d });
+        
+        let targetTopic = '';
+        if (item.id === 'botao') targetTopic = 'jogo/corrida/posicao/fimdecurso';
+        else if (item.id === 'ultrassom') targetTopic = 'jogo/corrida/posicao/ultrassom';
+        else if (item.id === 'pot') targetTopic = 'jogo/corrida/posicao/potenciometro';
+
+        socket.send(JSON.stringify({ topic: targetTopic, payload: payload }));
+      });
+    }
+
+    const origUpdatePositions = updatePositions;
+    updatePositions = function() {
+      origUpdatePositions();
+      publishRaceRankingsToESPs();
+    };
+
+    // Inicializa MQTT assim que carregar a página
+    window.addEventListener('DOMContentLoaded', () => {
+      initSocket();
+    });
+
+    updatePositions();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
