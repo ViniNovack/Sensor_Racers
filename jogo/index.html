@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrida de Sensores 500m - 3 Telas (Humanoides Cartoon)</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="lib/paho-mqtt.min.js"></script>
+</head>
+<body>
+  <!-- MQTT Connection Status Banner -->
+  <div id="mqtt-status-bar" style="position: fixed; top: 12px; right: 16px; z-index: 99999; background: rgba(15,23,42,0.92); border: 2px solid #334155; border-radius: 30px; padding: 6px 16px; display: flex; align-items: center; gap: 10px; font-family: monospace; font-size: 0.85rem; color: #f8fafc; box-shadow: 0 4px 15px rgba(0,0,0,0.5); backdrop-filter: blur(8px);">
+    <span id="mqtt-indicator" style="width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 10px #ef4444; display: inline-block;"></span>
+    <span id="mqtt-status-text" style="font-weight: 700;">MQTT: Desconectado</span>
+    <button onclick="reconnectMQTTClient()" style="background: #3b82f6; color: white; border: none; border-radius: 12px; padding: 2px 10px; font-size: 0.75rem; cursor: pointer; font-weight: bold;">Reconectar</button>
+  </div>
+
+
+  <!-- =================================================================
+       RAIA 1: BOTÃO (Verde - Robô Parrudo Push-Button)
+       ================================================================= -->
+  <div class="column-screen col-botao scenery-phase-1" id="col-botao">
+    <div class="header-info">
+      <h2 class="sensor-title">BOTÃO</h2>
+      <span class="player-meter-sub" id="pos-botao">Pista: 0m / 750m</span>
+      <div class="phase-hud-bar">
+        <span class="phase-badge" id="phase-botao">FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆</span>
+        <span class="obstacle-challenge-banner" id="obs-hud-botao">⚔️ BARREIRA! DESAFIE P/ ATRAVESSAR!</span>
+        <span class="fire-jet-banner" id="fire-hud-botao">🟢 FOGO APAGADO — AVANCE!</span>
+      </div>
+    </div>
+
+    <div class="vertical-track-zone" id="track-botao">
+      <div class="track-horizon-diorama" id="horizon-botao"></div>
+      <div class="col-distance-ruler" id="ruler-botao"></div>
+      <div class="ambient-fx-layer" id="ambient-botao"></div>
+      <div class="stick-runner" id="r-botao">
+        <div class="thought-bubble" id="b-botao">0m</div>
+        <div class="character-figure" id="svg-botao"></div>
+        <span class="control-tag"><span class="tag-red-dot"></span> PUSH BUTTON</span>
+      </div>
+    </div>
+
+    <div class="qte-box" id="qte-botao">
+      <div class="qte-timer-header">
+        <div class="qte-timer-top">
+          <span style="color:#4ade80;">🔘 PISTÃO PUSH-BUTTON</span>
+          <span class="qte-combo-pill" id="combo-botao">PISTA LIVRE (+15m)</span>
+        </div>
+      </div>
+      <div class="botao-console-row">
+        <div class="arcade-push-btn-illust" id="arcade-btn-illust" onclick="hitBotao()" title="Aperte [ESPAÇO] ou Clique!">
+          <svg width="38" height="36" viewBox="0 0 44 42">
+            <!-- Base metálica e mola do botão -->
+            <rect x="6" y="28" width="32" height="10" rx="3" fill="#64748b" stroke="#111" stroke-width="2.5"/>
+            <path d="M15 28 L29 24 L15 20 L29 17" fill="none" stroke="#cbd5e1" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Tampa vermelha do Push Button -->
+            <rect x="8" y="6" width="28" height="14" rx="6" fill="#ef4444" stroke="#111" stroke-width="2.5"/>
+            <ellipse cx="18" cy="10" rx="6" ry="2.2" fill="rgba(255,255,255,0.65)"/>
+          </svg>
+          <span>[ESPAÇO]</span>
+        </div>
+        <div class="botao-track" onclick="hitBotao()">
+          <div class="botao-target-zone" id="zone"></div>
+          <div class="botao-red-ball" id="ball"></div>
+        </div>
+      </div>
+      <div class="qte-hint" id="hint-botao">[ESPAÇO] ou Clique no botão quando a esfera cruzar o alvo! (+15m)</div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       RAIA 2: ULTRASSOM (Rosa - Robô Circuito HC-SR04)
+       ================================================================= -->
+  <div class="column-screen col-ultrassom scenery-phase-1" id="col-ultrassom">
+    <div class="header-info">
+      <h2 class="sensor-title">ULTRASSOM</h2>
+      <span class="player-meter-sub" id="pos-ultrassom">Pista: 0m / 750m</span>
+      <div class="phase-hud-bar">
+        <span class="phase-badge" id="phase-ultrassom">FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆</span>
+        <span class="obstacle-challenge-banner" id="obs-hud-ultrassom">⚔️ BARREIRA! DESAFIE P/ ATRAVESSAR!</span>
+        <span class="fire-jet-banner" id="fire-hud-ultrassom">🟢 FOGO APAGADO — AVANCE!</span>
+      </div>
+    </div>
+
+    <div class="vertical-track-zone" id="track-ultrassom">
+      <div class="track-horizon-diorama" id="horizon-ultrassom"></div>
+      <div class="col-distance-ruler" id="ruler-ultrassom"></div>
+      <div class="ambient-fx-layer" id="ambient-ultrassom"></div>
+      <div class="stick-runner" id="r-ultrassom">
+        <div class="thought-bubble" id="b-ultrassom">0m</div>
+        <div class="character-figure" id="svg-ultrassom"></div>
+        <span class="control-tag">SENSOR HC-SR04</span>
+      </div>
+    </div>
+
+    <div class="qte-box" id="qte-ultrassom">
+      <div class="qte-timer-header">
+        <div class="qte-timer-top">
+          <span style="color:#f472b6;">📡 SONAR HC-SR04</span>
+          <span class="qte-combo-pill" id="combo-ultrassom">PISTA LIVRE (+20m)</span>
+        </div>
+      </div>
+      <div class="ultrassom-content">
+        <!-- Visor Ilustrativo de Radar / Ondas Sônicas em Tempo Real -->
+        <div class="sonar-radar-screen">
+          <div class="sonar-sensor-head">
+            <svg width="28" height="34" viewBox="0 0 30 36">
+              <rect x="2" y="3" width="20" height="30" rx="3" fill="#0284c7" stroke="#fff" stroke-width="1.8"/>
+              <circle cx="12" cy="11" r="6" fill="#cbd5e1" stroke="#111" stroke-width="1.8"/>
+              <circle cx="12" cy="11" r="2.5" fill="#334155"/>
+              <circle cx="12" cy="25" r="6" fill="#cbd5e1" stroke="#111" stroke-width="1.8"/>
+              <circle cx="12" cy="25" r="2.5" fill="#334155"/>
+            </svg>
+          </div>
+          <div class="sonar-wave-rings">)))</div>
+          <div class="sonar-track-area">
+            <div class="sonar-target-gate" id="u-visual-tgt" style="left: 58%;">ALVO</div>
+            <div class="sonar-echo-object" id="u-visual-cur" style="left: 27%;"></div>
+          </div>
+        </div>
+        <div class="ultrassom-row">
+          <span>ECO ATUAL: <strong id="u-cur" style="color:#38bdf8;">15cm</strong></span>
+          <span>ALVO SONAR: <strong class="target-num-pop" id="u-tgt">30cm</strong></span>
+        </div>
+        <div class="ultrassom-slider-row">
+          <input type="range" min="2" max="50" value="15" class="ultrassom-slider" id="u-slider" />
+          <div class="ultrassom-bar" title="Sincronia do Eco"><div class="ultrassom-fill" id="u-fill"></div></div>
+        </div>
+      </div>
+      <div class="qte-hint" id="hint-ultrassom">Alinhe o bloco de eco no alvo (Mouse ou W/S) (+20m)</div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       RAIA 3: POTENCIÔMETRO (Azul Ciano - Robô Cofre Knob 1/2 Volta)
+       ================================================================= -->
+  <div class="column-screen col-potenciometro scenery-phase-1" id="col-pot">
+    <div class="header-info">
+      <h2 class="sensor-title">POTENCIOMETRO</h2>
+      <span class="player-meter-sub" id="pos-pot">Pista: 0m / 750m</span>
+      <div class="phase-hud-bar">
+        <span class="phase-badge" id="phase-pot">FASE 1/5: 🚧 ASFALTO EM OBRAS ★☆☆☆☆</span>
+        <span class="obstacle-challenge-banner" id="obs-hud-pot">⚔️ BARREIRA! DESAFIE P/ ATRAVESSAR!</span>
+        <span class="fire-jet-banner" id="fire-hud-pot">🟢 FOGO APAGADO — AVANCE!</span>
+      </div>
+    </div>
+
+    <div class="vertical-track-zone" id="track-pot">
+      <div class="track-horizon-diorama" id="horizon-pot"></div>
+      <div class="col-distance-ruler" id="ruler-pot"></div>
+      <div class="ambient-fx-layer" id="ambient-pot"></div>
+      <div class="stick-runner" id="r-pot">
+        <div class="thought-bubble" id="b-pot">0m</div>
+        <div class="character-figure" id="svg-pot"></div>
+        <span class="control-tag">KNOB 1/2 VOLTA</span>
+      </div>
+    </div>
+
+    <div class="qte-box" id="qte-pot">
+      <div class="qte-timer-header">
+        <div class="qte-timer-top">
+          <span id="timer-txt-pot">⏱️ TEMPO: 6.0s</span>
+          <span class="qte-combo-pill" id="combo-pot">PISTA LIVRE (+15m)</span>
+        </div>
+        <div class="qte-timer-track"><div class="qte-timer-fill" id="timer-bar-pot"></div></div>
+      </div>
+      <div class="pot-wrapper">
+        <div class="pot-half-wrap">
+          <span class="pot-scale-label deg-0">0°</span>
+          <span class="pot-scale-label deg-90">90°</span>
+          <span class="pot-scale-label deg-180">180°</span>
+          <div class="pot-dial" id="pot-dial">
+            <div class="pot-target-marker" id="pot-tgt"><div class="pot-target-dot"></div></div>
+            <div class="pot-wedge" id="pot-wedge"></div>
+            <div class="pot-center-pin"></div>
+          </div>
+        </div>
+        <div style="font-weight:800; font-size:0.76rem; min-width: 162px; text-align:left;">
+          <span class="pot-dir-badge" id="pot-dir-badge">↺ GIRE P/ ESQUERDA ATÉ 35°</span>
+          <div style="display:flex; justify-content:space-between; gap:8px; color:#e2e8f0;">
+            <span>Ponteiro: <strong id="p-cur" style="color:#38bdf8;">90°</strong></span>
+            <span>Senha: <strong class="target-num-pop" id="p-tgt">35°</strong></span>
+          </div>
+          <div class="pot-lock-bar" title="Mantenha no ponto sem passar direto!">
+            <div class="pot-lock-fill" id="pot-lock-fill"></div>
+          </div>
+          <div style="font-size:0.66rem; color:#94a3b8; margin-top:2px;" id="hint-pot">Gire c/ calma no sentido certo e pare no ponto!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       PLACAR FINAL / PÓDIO COM IMAGEM (Exibido após 2 corredores finalizarem!)
+       ================================================================= -->
+  <div id="podium-overlay">
+    <div class="podium-modal-card">
+      <div class="podium-banner-img-wrap">
+        <img
+          id="podium-hero-img"
+          class="podium-trophy-img"
+          alt="Troféu da Corrida de Sensores"
+          src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cdefs%3E%3CradialGradient id='g' cx='50%25' cy='45%25' r='50%25'%3E%3Cstop offset='0%25' stop-color='%23fef08a'/%3E%3Cstop offset='100%25' stop-color='%23ca8a04'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='70' cy='70' r='62' fill='%230f172a' stroke='%23facc15' stroke-width='5'/%3E%3C!-- Bandeiras Quadriculadas Cruzadas --%3E%3Cline x1='30' y1='115' x2='55' y2='25' stroke='%23cbd5e1' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M16 32 Q34 22 52 32 L46 54 Q28 44 10 54 Z' fill='%23fff' stroke='%23111' stroke-width='2.5'/%3E%3Cpath d='M16 32 L28 29 L25 40 L13 43 Z M38 28 L50 32 L47 43 L35 39 Z' fill='%23111'/%3E%3Cline x1='110' y1='115' x2='85' y2='25' stroke='%23cbd5e1' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M88 32 Q106 22 124 32 L130 54 Q112 44 94 54 Z' fill='%23fff' stroke='%23111' stroke-width='2.5'/%3E%3Cpath d='M90 32 L102 29 L105 40 L93 43 Z M112 28 L124 32 L127 43 L115 39 Z' fill='%23111'/%3E%3C!-- Alças da Taça --%3E%3Cpath d='M42 46 C22 46 24 74 46 76' fill='none' stroke='%23facc15' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M98 46 C118 46 116 74 94 76' fill='none' stroke='%23facc15' stroke-width='6' stroke-linecap='round'/%3E%3C!-- Corpo da Taça de Ouro --%3E%3Cpath d='M42 36 L98 36 L92 74 C90 92 50 92 48 74 Z' fill='url(%23g)' stroke='%23111' stroke-width='3.5' stroke-linejoin='round'/%3E%3Crect x='63' y='86' width='14' height='18' fill='%23eab308' stroke='%23111' stroke-width='3'/%3E%3Crect x='46' y='104' width='48' height='14' rx='4' fill='%23475569' stroke='%23111' stroke-width='3'/%3E%3Crect x='54' y='108' width='32' height='6' rx='2' fill='%23facc15'/%3E%3C!-- Estrela Central --%3E%3Cpolygon points='70,45 74,55 85,55 76,62 79,72 70,66 61,72 64,62 55,55 66,55' fill='%23fff' stroke='%23ca8a04' stroke-width='1.5'/%3E%3C/svg%3E"
+        />
+        <div class="podium-title-group">
+          <span class="podium-kicker" id="podium-kicker-badge">🏁 FIM DE PROVA — 2 CORREDORES CRUZARAM 750m!</span>
+          <div class="podium-main-title">🏆 PLACAR OFICIAL DOS SENSORES 🏆</div>
+          <div class="podium-sub" id="podium-summary-sub">Confira a classificação final e o pódio ilustrado dos campeões!</div>
+        </div>
+      </div>
+
+      <div class="podium-stage" id="podium-stage"></div>
+
+      <div class="podium-actions">
+        <button class="podium-btn" onclick="resetRaceFromPodium()">🔄 JOGAR NOVAMENTE (LARGADA 0m)</button>
+        <button class="podium-btn" style="background:#38bdf8;" onclick="closePodiumScoreboard()">👀 CONTINUAR VENDO A PISTA</button>
+      </div>
+      <div class="podium-cmd-hint">💡 Comando de teste no Console (F12): <code>testarPlacar()</code></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
